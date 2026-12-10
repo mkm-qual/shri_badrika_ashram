@@ -754,3 +754,19 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 
 /* No faded wash behind quote, poem, empty-state and auth cards */
 .card.as-quote, .ab-poem, .cr-empty, .auth-card { background: none; }
+
+/* Form 10BE: one card — heading, the two fields, then help text and the button on one row.
+   Not the Donate page's two-column split, which also matches .donate-form. */
+.tbe-form { display: block; max-width: 880px; margin-bottom: var(--page-end); }
+.tbe-card { display: flex; flex-direction: column; gap: var(--sp-5); }
+.tbe-head { display: flex; flex-direction: column; gap: 8px; }
+.tbe-card .tbe-grid { margin-top: 0; }
+.tbe-status { margin: 0; }
+.tbe-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--rule); }
+.tbe-foot .tbe-help { margin: 0; max-width: 46ch; }
+.tbe-foot .btn { flex-shrink: 0; }
+@media (max-width: 768px) {
+  .tbe-foot { flex-direction: column-reverse; align-items: stretch; }
+  .tbe-foot .btn { width: 100%; justify-content: center; }
+}
+.give-intro .section-heading .lede { max-width: min(68ch, 100%); }   /* never wider than the screen */

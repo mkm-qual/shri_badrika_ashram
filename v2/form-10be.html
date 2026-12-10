@@ -17,7 +17,7 @@
 <link rel="preload" href="fonts/SourceSerif4-Light-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=20261118a">
-<link rel="stylesheet" href="assets/v2.css?v=20261126c">
+<link rel="stylesheet" href="assets/v2.css?v=20261210a">
 </head>
 <body data-page="donate">
 
@@ -89,7 +89,8 @@
 </section>
 
 <form class="donate-form tbe-form" id="tbeForm" novalidate>
-  <div class="donate-section">
+  <div class="donate-section tbe-card">
+  <div class="tbe-head">
     <h2 class="display-lg">Find your form</h2>
     <p class="donate-lede">Choose the financial year of your donation and enter the PAN you gave when donating.</p>
   </div>
@@ -116,11 +117,12 @@
     </div>
   </div>
 
-  <div class="donate-action">
-    <p class="auth-status" id="tbeStatus" role="status" hidden></p>
+  <p class="auth-status tbe-status" id="tbeStatus" role="status" hidden></p>
+  <div class="tbe-foot">
+    <p class="tbe-help">Can’t find your form? Write to us at <a href="mailto:Contact.omswami@gmail.com">Contact.omswami@gmail.com</a> with your name, PAN and donation date.</p>
     <button class="btn btn-primary" type="submit"><span class="ic" style="--i:url('icons/download.svg');--s:16px" aria-hidden="true"></span><span>Get Form 10BE</span></button>
   </div>
-  <p class="tbe-help">Can’t find your form? Write to us at <a href="mailto:Contact.omswami@gmail.com">Contact.omswami@gmail.com</a> with your name, PAN and donation date.</p>
+  </div>
 </form>
 
 </main>
