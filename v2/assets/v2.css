@@ -770,3 +770,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .tbe-foot .btn { width: 100%; justify-content: center; }
 }
 .give-intro .section-heading .lede { max-width: min(68ch, 100%); }   /* never wider than the screen */
+/* Form 10BE: title and card centred together as one 880px column, a tighter gap between them */
+.tbe-page .give-intro { width: min(880px, calc(100% - 2 * var(--gutter))); margin-inline: auto; padding-inline: 0; }
+.tbe-page .tbe-form { margin-inline: auto; padding-top: var(--sp-5); }
+@media (max-width: 768px) { .tbe-page .tbe-form { margin-inline: var(--gutter); } }
