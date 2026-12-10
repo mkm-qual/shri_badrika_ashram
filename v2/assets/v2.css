@@ -792,3 +792,30 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* Sign in / Create account: a smaller page title */
 .auth-split .auth-intro h1 { font-size: 40px; line-height: 1.2; }
 @media (max-width: 768px) { .auth-split .auth-intro h1 { font-size: 32px; } }
+
+/* Career: "coming soon" empty state with an inline email sign-up (input + button read as one unit) */
+.cr-empty[hidden] { display: none; }
+.cr-empty .cr-empty-text { max-width: 640px; }   /* wraps to two lines */
+.cr-notify { width: 100%; max-width: 480px; margin-top: 16px; }
+.cr-notify-row { display: flex; }
+.cr-notify-input { flex: 1; min-width: 0; height: 50.5px; padding: 0 16px; border: 1px solid var(--rule); border-right: 0; border-radius: 8px 0 0 8px; background: var(--card-bg); font: 16px/1.4 var(--font-body); color: var(--ink); }
+.cr-notify-input::placeholder { color: var(--placeholder); opacity: 1; }
+.cr-notify-input:focus { outline: none; border-color: var(--brown); box-shadow: 0 0 0 3px var(--brown-wash); position: relative; z-index: 1; }
+.cr-notify-btn { flex-shrink: 0; height: 50.5px; border-radius: 0 8px 8px 0; }
+.cr-notify.invalid .cr-notify-input { border-color: var(--error); border-right: 1px solid var(--error); }
+.cr-notify-msg { margin-top: 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); text-align: left; }
+.cr-notify-msg:empty { display: none; }
+.cr-notify-msg.is-error { color: var(--error); }
+.cr-notify-msg.is-done { margin-top: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink); text-align: center; }
+.cr-spinner { display: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cr-spin .8s linear infinite; }
+.cr-notify.loading .cr-spinner { display: inline-block; }
+.cr-notify-btn:disabled { cursor: progress; opacity: .8; }
+@keyframes cr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cr-spinner { animation-duration: 2.4s; } }
+@media (max-width: 639px) {
+  .cr-notify-row { flex-direction: column; gap: 12px; }
+  .cr-notify-input { flex: none; width: 100%; border-right: 1px solid var(--rule); border-radius: 8px; }
+  .cr-notify-btn { width: 100%; justify-content: center; border-radius: 8px; }
+}
+/* Career sign-up success: a namaste above the thank-you line (Phosphor "hands praying", light, MIT) */
+.cr-notify-msg.is-done::before { content: ""; display: block; width: 36px; height: 36px; margin: 0 auto 12px; background: var(--btn-primary); -webkit-mask: url("icons/namaste.svg?v=2") center / contain no-repeat; mask: url("icons/namaste.svg?v=2") center / contain no-repeat; }

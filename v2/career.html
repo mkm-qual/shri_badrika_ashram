@@ -17,7 +17,7 @@
 <link rel="preload" href="fonts/SourceSerif4-Light-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=20261118a">
-<link rel="stylesheet" href="assets/v2.css?v=20261210i">
+<link rel="stylesheet" href="assets/v2.css?v=20261210n">
 </head>
 <body data-page="donate">
 
@@ -89,13 +89,20 @@
 
 <section class="cr-openings" aria-labelledby="openings-title">
   <h2 class="visually-hidden" id="openings-title">Current openings</h2>
-  <div class="cr-empty">
+  <!-- Job listings from the ATS go in .cr-jobs; the empty state shows only while it has none -->
+  <div class="cr-jobs" id="crJobs"></div>
+  <div class="cr-empty" id="crEmpty">
     <span class="cr-empty-icon" aria-hidden="true"><span class="ic" style="--i:url('icons/sprout.svg');--s:22px"></span></span>
-    <p class="cr-empty-title">No openings right now</p>
-    <p class="cr-empty-text">Currently, no openings are available. Please check back soon for new opportunities.</p>
-    <div class="actions cr-actions">
-      <a class="btn" href="contact.html"><span>Write to us</span></a>
-    </div>
+    <p class="cr-empty-title">New openings coming soon</p>
+    <p class="cr-empty-text">We’re always looking for people who can help make the Ashram even better. Leave your email and we’ll let you know as soon as a new role opens.</p>
+    <form class="cr-notify" id="crNotify" novalidate>
+      <div class="cr-notify-row">
+        <label class="visually-hidden" for="crEmail">Email address</label>
+        <input class="cr-notify-input" id="crEmail" name="email" type="email" autocomplete="email" placeholder="Your email address" aria-describedby="crEmailMsg">
+        <button class="btn cr-notify-btn" type="submit"><span class="cr-spinner" aria-hidden="true"></span><span class="cr-notify-label">Keep me updated</span></button>
+      </div>
+      <p class="cr-notify-msg" id="crEmailMsg" aria-live="polite"></p>
+    </form>
   </div>
 </section>
 
@@ -125,6 +132,7 @@
 
 <script src="assets/site.js?v=20261118r"></script>
 <script src="assets/v2/crumb-float.js?v=5"></script>
+<script src="assets/career.js?v=1"></script>
 <!-- Site options: switch versions and scroll clouds -->
 <div class="site-picker" id="sitePicker">
   <div class="site-menu" role="menu" aria-label="Site options"></div>
