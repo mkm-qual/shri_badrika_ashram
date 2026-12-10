@@ -819,3 +819,35 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 }
 /* Career sign-up success: a namaste above the thank-you line (Phosphor "hands praying", light, MIT) */
 .cr-notify-msg.is-done::before { content: ""; display: block; width: 36px; height: 36px; margin: 0 auto 12px; background: var(--btn-primary); -webkit-mask: url("icons/namaste.svg?v=2") center / contain no-repeat; mask: url("icons/namaste.svg?v=2") center / contain no-repeat; }
+
+/* Donation result: Payment Successful / Unsuccessful, on a rounded sand panel (as omswami.org) */
+.dr { padding: var(--intro-gap, 32px) var(--gutter) var(--page-end); }
+.dr-panel { display: flex; flex-direction: column; align-items: center; gap: var(--sp-5); max-width: 920px; margin: 0 auto; padding: 56px 56px 64px; border-radius: 16px; background: #efe7d6 var(--paper-texture); background-blend-mode: multiply; text-align: center; }
+:root[data-theme="dark"] .dr-panel { background: var(--cream); }
+.dr-icon { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 999px; color: #fff; }
+.dr-icon.is-success { background: var(--btn-primary); color: var(--btn-primary-ink); box-shadow: 0 0 0 6px rgba(143,152,88,.3); }
+.dr-icon.is-failed { background: #c97a12; box-shadow: 0 0 0 6px rgba(201,122,18,.3); }
+.dr-icon.is-success .ic { --s: 28px; }
+.dr-title { margin-top: 8px; font-family: var(--font-heading); font-weight: 300; font-size: 44px; line-height: 1.15; letter-spacing: -0.01em; color: var(--ink); }
+.dr-lede { max-width: 640px; margin-top: -8px; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink); text-wrap: pretty; }
+.dr-box { width: 100%; padding: 24px 32px; border-radius: 12px; background: rgba(255,255,255,.4); }
+:root[data-theme="dark"] .dr-box { background: rgba(255,255,255,.04); }
+.dr-support { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.dr-box-title { margin-bottom: 8px; font-family: var(--font-heading); font-weight: 300; font-size: 22px; line-height: 1.3; color: var(--ink); }
+.dr-box a { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.dr-muted { margin-top: 6px; color: var(--ink-muted); }
+.dr-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+.dr-summary dt { font-size: var(--fs-sm, 14px); color: var(--ink-muted); }
+.dr-summary dd { margin: 4px 0 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.dr-note { max-width: 560px; font-size: var(--fs-sm, 14px); line-height: 1.5; color: var(--ink-muted); }
+.dr-note a { color: var(--brown); text-decoration: underline; text-underline-offset: 3px; }
+.dr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+@media (max-width: 768px) {
+  .dr-panel { padding: 40px 20px 48px; }
+  .dr-title { font-size: 32px; }
+  .dr-box { padding: 20px; }
+  .dr-support, .dr-summary { grid-template-columns: minmax(0, 1fr); }
+  .dr-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: left; }
+  .dr-actions, .dr-actions .btn { width: 100%; }
+  .dr-actions .btn { justify-content: center; }
+}

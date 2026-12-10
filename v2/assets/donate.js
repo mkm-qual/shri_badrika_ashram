@@ -244,9 +244,14 @@ form.addEventListener('submit', (e) => {
   const amount = Number(val('amount').replace(/\D/g, '')).toLocaleString('en-IN');
   const program = $('cause').selectedOptions[0].textContent;
   const gateway = india() ? 'Razorpay' : 'Stripe';
-  status.textContent = `Thank you, ${val('first')}. Your offering of ₹${amount} to ${program} is ready, but online payments through ${gateway} are not connected yet. Nothing has been charged and your details have not been stored.`;
-  status.hidden = false;
-  status.scrollIntoView({ block: 'nearest' });
+  // Payments aren't connected yet: keep the details for this visit and show the result page the gateway will return to
+  try {
+    sessionStorage.setItem('sba-donation', JSON.stringify({
+      first: val('first'), email: val('email'), amount, program, gateway, cause: $('cause').value,
+      ref: 'SBA-' + Date.now().toString(36).toUpperCase(), at: Date.now(),
+    }));
+  } catch (err) {}
+  location.href = 'donation-success.html';
 });
 
 // ----- After setting up: the recurring donation, with Pause / Resume and Cancel -----
