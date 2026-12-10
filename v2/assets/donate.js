@@ -247,7 +247,7 @@ form.addEventListener('submit', (e) => {
   // Payments aren't connected yet: keep the details for this visit and show the result page the gateway will return to
   try {
     sessionStorage.setItem('sba-donation', JSON.stringify({
-      first: val('first'), email: val('email'), amount, program, gateway, cause: $('cause').value,
+      first: val('first'), last: val('last'), email: val('email'), pan: val('pan'), amount, program, gateway, cause: $('cause').value,
       ref: 'SBA-' + Date.now().toString(36).toUpperCase(), at: Date.now(),
     }));
   } catch (err) {}
