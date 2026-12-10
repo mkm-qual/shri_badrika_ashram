@@ -774,3 +774,21 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .tbe-page .give-intro { width: min(880px, calc(100% - 2 * var(--gutter))); margin-inline: auto; padding-inline: 0; }
 .tbe-page .tbe-form { margin-inline: auto; padding-top: var(--sp-5); }
 @media (max-width: 768px) { .tbe-page .tbe-form { margin-inline: var(--gutter); } }
+
+/* Sign in: two equal columns like omswami.org/login — the form centred on the left,
+   Sri Hari on lotuses with the prayer on the right. */
+.auth-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 80px; align-items: center; justify-items: center; min-height: 0; padding-block: 48px var(--page-end); }
+.auth-split .auth-card, .auth-split .auth-card[data-mode="signin"] { width: 384px; min-height: 0; padding: 0; }
+.auth-art { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 480px; text-align: center; }
+.auth-art img { width: 380px; max-width: 100%; height: auto; margin-bottom: 12px; }
+.auth-shloka { font-family: var(--font-heading); font-size: 16px; text-wrap: balance; line-height: 1.5; color: var(--ink); }
+.auth-meaning { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-muted); }
+.auth-blessing { font-size: var(--fs-body); line-height: 1.5; color: var(--ink); }
+@media (max-width: 900px) {
+  .auth-split { grid-template-columns: minmax(0, 1fr); gap: 56px; padding-block: 40px var(--page-end); }
+  .auth-split .auth-card, .auth-split .auth-card[data-mode="signin"] { width: 100%; max-width: 384px; }
+  .auth-art img { width: 260px; }
+}
+/* Sign in / Create account: a smaller page title */
+.auth-split .auth-intro h1 { font-size: 40px; line-height: 1.2; }
+@media (max-width: 768px) { .auth-split .auth-intro h1 { font-size: 32px; } }
