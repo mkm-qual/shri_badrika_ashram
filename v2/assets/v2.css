@@ -966,7 +966,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 }
 
 /* ===== Career role page (career-role.html): long descriptions read like an article, Apply always close ===== */
-.rl { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px 64px; align-items: start; padding: var(--intro-gap) var(--gutter) var(--page-end); max-width: calc(1040px + 2 * var(--gutter)); }
+.rl { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px 64px; align-items: start; padding: var(--intro-gap) var(--gutter) var(--page-end); max-width: calc(1040px + 2 * var(--gutter)); margin-inline: auto; box-sizing: border-box; }
+.rl-crumbs { max-width: calc(1040px + 2 * var(--gutter)); margin-inline: auto; box-sizing: border-box; }
 .rl-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
 .rl-head .cr-job-dept { font-size: 13px; }
 .rl-head h1 { margin: 0; font-family: var(--font-heading); font-weight: 300; font-size: clamp(32px, 3.2vw, 42px); line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); }
