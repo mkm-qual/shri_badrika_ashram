@@ -992,7 +992,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .rl-aside .btn { justify-content: center; width: 100%; }
 .rl-share { align-self: center; border: 0; background: none; padding: 4px; font: 500 14px/1.2 var(--font-body); color: var(--brown); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rl-share:focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
-.rl-missing { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.rl-missing { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; padding: 48px 0; }
+.rl-missing p { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-text); line-height: var(--lh-body); color: var(--ink-muted); }
 @media (max-width: 900px) {
   .rl { grid-template-columns: minmax(0, 1fr); }
   .rl-aside { position: static; grid-row: 2; }
