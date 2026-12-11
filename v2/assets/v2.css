@@ -851,3 +851,10 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .dr-actions, .dr-actions .btn { width: 100%; }
   .dr-actions .btn { justify-content: center; }
 }
+
+/* Home hero: Om Swami's words read as a quote without symbols — in the hero's usual body text,
+   signed below in small spaced olive capitals */
+.v2-hero-quote { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 0; }
+.v2-hero-quote blockquote { margin: 0; }
+.v2-hero-quote figcaption { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--saffron); }
+.v2-hero-quote + .text-link { margin-top: 12px; }   /* a little more room between the signature and Explore the Ashram */
