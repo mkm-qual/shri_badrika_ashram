@@ -7,8 +7,10 @@
   const job = (window.SBA_JOBS || []).find((j) => j.id === id);
 
   if (!job) {
-    page.innerHTML = `<div class="rl-missing"><h1 class="display-2xl" id="rlTitle">This role is no longer open</h1>
-      <p>It may have been filled. Please see the roles that are open now.</p>
+    page.innerHTML = `<div class="rl-missing cr-empty">
+      <span class="cr-empty-icon" aria-hidden="true"><span class="ic" style="--i:url('icons/sprout.svg');--s:22px"></span></span>
+      <h1 class="cr-empty-title" id="rlTitle">This role is no longer open</h1>
+      <p class="cr-empty-text">It may have been filled. Please see the roles that are open now.</p>
       <a class="btn btn-primary" href="career.html?listings"><span>See open roles</span></a></div>`;
     return;
   }
