@@ -999,3 +999,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .rl { grid-template-columns: minmax(0, 1fr); }
   .rl-aside { position: static; grid-row: 2; }
 }
+
+/* Make an offering: filter the year's special days by kind (same chips as the Career filters) */
+.mo-sp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
