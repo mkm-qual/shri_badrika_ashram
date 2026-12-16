@@ -140,9 +140,15 @@ $('calDays').addEventListener('click', (e) => {
 // ----- "View all special days": one section per offering, a month at a time (no scrolling box) -----
 // every special day left in this year, all at once: one row per day, a column (tick + charge) per offering
 const SP_YEAR = today.getFullYear();
+const SP_KINDS = ['Ekadashi', 'Purnima', 'Amavasya', 'Navratri'];   // the most the filter can show
 const renderSpecial = () => {
   const box = $('specialList'); if (!box || $('special').hidden) return;
-  const rows = [...SPECIAL].filter(([t]) => new Date(t).getFullYear() === SP_YEAR);
+  const yearRows = [...SPECIAL].filter(([t]) => new Date(t).getFullYear() === SP_YEAR);
+  // filter by kind of day: "All" plus only the kinds that occur, never more than these four
+  const kinds = SP_KINDS.filter(k => yearRows.some(([, kind]) => kind === k));
+  if (state.spKind && !kinds.includes(state.spKind)) state.spKind = '';
+  const rows = state.spKind ? yearRows.filter(([, kind]) => kind === state.spKind) : yearRows;
+  const filters = kinds.length > 1 ? `<div class="mo-sp-filters" role="group" aria-label="Filter special days">${['', ...kinds].map(k => `<button type="button" class="cr-filter" data-kind="${k}" aria-pressed="${(state.spKind || '') === k}">${k || 'All'}</button>`).join('')}</div>` : '';
   const cols = SPECIAL_OFFERINGS;
   const head = cols.map(k => {
     const avail = rows.filter(([t]) => offeredOn(k, t)), all = avail.length && avail.every(([t]) => state.spec[k].has(t));
@@ -154,10 +160,10 @@ const renderSpecial = () => {
     const ok = offeredOn(k, t), on = state.spec[k].has(t);
     return `<td class="mo-sp-col${ok ? '' : ' na'}"><label class="check mo-sp-pick"${ok ? '' : ` title="${OFFERINGS[k].name} is not offered on ${kind}"`}><input type="checkbox" data-k="${k}" data-t="${t}" ${on ? 'checked' : ''} ${ok ? '' : 'disabled'} aria-label="${OFFERINGS[k].name} on ${kind}, ${longDate(new Date(t))}${ok ? '' : ' (not offered)'}"><span class="mo-sp-name"><i class="mo-dot" style="--c: var(--c-${k})" aria-hidden="true"></i>${OFFERINGS[k].name}</span></label></td>`;
   };
-  box.innerHTML = rows.length ? `<table class="mo-sp-table">
+  box.innerHTML = filters + (rows.length ? `<table class="mo-sp-table">
       <thead><tr><th scope="col">Event</th><th scope="col">Date</th>${head}</tr></thead>
       <tbody>${rows.map(([t, kind]) => `<tr class="${cols.some(k => state.spec[k].has(t)) ? 'on' : ''}"><td class="mo-sp-kind">${kind}</td><td class="mo-sp-date">${new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${cols.map(k => cell(k, t, kind)).join('')}</tr>`).join('')}</tbody>
-    </table>` : `<p class="mo-empty">No special days are left in ${SP_YEAR}.</p>`;
+    </table>` : `<p class="mo-empty">No special days are left in ${SP_YEAR}.</p>`);
 };
 const setSpecial = (on) => {
   state.special = on;
@@ -173,6 +179,11 @@ const setSpecial = (on) => {
 $('specialToggle')?.addEventListener('change', (e) => setSpecial(e.target.checked));
 // a quick second click on the switch would otherwise select the words nearby
 document.querySelector('.mo-sp-toggle')?.addEventListener('mousedown', (e) => { if (e.detail > 1) e.preventDefault(); });
+$('specialList')?.addEventListener('click', (e) => {
+  const f = e.target.closest('.cr-filter[data-kind]'); if (!f) return;
+  state.spKind = f.dataset.kind; renderSpecial();
+  $('specialList').querySelector(`.cr-filter[data-kind="${state.spKind}"]`)?.focus();
+});
 $('specialList')?.addEventListener('change', (e) => {
   const c = e.target.closest('input[data-k]'); if (!c) return;
   const k = c.dataset.k, set = state.spec[k];
