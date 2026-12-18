@@ -1003,12 +1003,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* Make an offering: filter the year's special days by kind (same chips as the Career filters) */
 .mo-sp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 
-/* ===== Events: series card — dates get their own full row; the next event lives in its pill ===== */
-.v2-series { grid-template-areas: "title cta" "dates dates"; }
-.v2-series .series-range .nowrap { white-space: nowrap; }
-.v2-series .series-range { margin: 6px 0 0; font-size: 15px; font-weight: var(--fw-text); color: var(--ink-muted); }
+/* ===== Events: series card — short details so the date pills keep one line; the next event's pill is outlined ===== */
 .v2-series .group-dates li:first-child { border-color: var(--rule); color: inherit; }   /* the next one is marked by script, not position */
-.v2-series .group-dates li.is-past { color: var(--ink-muted); opacity: .6; text-decoration: line-through; }
-.v2-series .group-dates li.is-next { border-color: var(--btn-primary); background: var(--btn-primary); color: var(--btn-primary-ink); }
-.v2-series .group-dates li.is-next b { font-weight: 500; margin-right: 4px; }
-@media (max-width: 768px) { .v2-series { grid-template-areas: "title" "dates" "cta"; } }
+.v2-series .group-dates li.is-next { border-color: var(--btn-primary); color: var(--ink); }
+.v2-series .event-meta > div { white-space: nowrap; }
