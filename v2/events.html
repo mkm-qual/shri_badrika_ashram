@@ -17,7 +17,7 @@
 <link rel="preload" href="fonts/SourceSerif4-Light-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=20261118a">
-<link rel="stylesheet" href="assets/v2.css?v=20261216a">
+<link rel="stylesheet" href="assets/v2.css?v=20261218a">
 </head>
 <body data-page="events">
 
@@ -104,15 +104,12 @@
       <div class="event-title-inner">
         <h3 class="display-lg">The Glorious Presence</h3>
         <p class="event-sub">Discourses with Swamiji, November to April</p>
+        <p class="series-range"><span class="nowrap">1 November 2026 – 11 April 2027</span> · <span class="nowrap">6 events</span></p>
       </div>
     </div>
-    <ul class="group-dates" aria-label="Event start dates">
-      <li>1 Nov</li><li>19 Nov</li><li>1 Dec</li><li>15 Dec</li><li>28 Dec</li><li>1 Apr</li>
+    <ul class="group-dates" aria-label="Event dates">
+      <li data-start="2026-11-01" data-end="2026-11-10">1 Nov</li><li data-start="2026-11-19" data-end="2026-11-26">19 Nov</li><li data-start="2026-12-01" data-end="2026-12-11">1 Dec</li><li data-start="2026-12-15" data-end="2026-12-23">15 Dec</li><li data-start="2026-12-28" data-end="2027-01-05">28 Dec</li><li data-start="2027-04-01" data-end="2027-04-11">1 Apr</li>
     </ul>
-    <div class="event-meta">
-      <div><img src="assets/calendar.svg" width="16" height="16" alt="">Series: 1 November 2026 — 11 April 2027</div>
-      <div><img src="assets/clock.svg" width="16" height="16" alt="">Next: Event 1, 1 — 10 November</div>
-    </div>
     <span class="series-cta" aria-hidden="true">View series<span class="ic" style="--i:url('icons/arrow-right-thin.svg');--s:15px"></span></span>
   </a>
 
@@ -265,6 +262,27 @@
 <script src="assets/chat.js?v=3"></script>
 <script src="assets/v2/crumb-float.js?v=5"></script>
 
+<script>
+  // Series card: fade the events that are over, and mark the next (or current) one in its pill with its full dates
+  (() => {
+    const pills = [...document.querySelectorAll('.v2-series .group-dates li[data-end]')];
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const day = (s) => new Date(s + 'T00:00:00');
+    const fmt = (d, o) => d.toLocaleDateString('en-GB', o);
+    const next = pills.find((li) => day(li.dataset.end) >= t);
+    pills.forEach((li) => {
+      if (day(li.dataset.end) < t) { li.classList.add('is-past'); li.insertAdjacentHTML('beforeend', '<span class="visually-hidden"> (over)</span>'); }
+    });
+    if (next) {
+      const a = day(next.dataset.start), b = day(next.dataset.end);
+      const range = a.getMonth() === b.getMonth()
+        ? `${a.getDate()} – ${fmt(b, { day: 'numeric', month: 'short' })}`
+        : `${fmt(a, { day: 'numeric', month: 'short' })} – ${fmt(b, { day: 'numeric', month: 'short' })}`;
+      next.classList.add('is-next');
+      next.innerHTML = `<b>${day(next.dataset.start) <= t ? 'Now' : 'Next'}</b> ${range}`;
+    }
+  })();
+</script>
 <script>
   // Sort: soonest first (as listed) or latest first; months and the events inside them flip together
   const sortBtn = document.getElementById('sortBtn'), months = document.getElementById('eventCards');
