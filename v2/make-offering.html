@@ -12,12 +12,19 @@
     var t = null;
     try { localStorage.removeItem('sba-theme'); t = sessionStorage.getItem('sba-theme'); } catch (e) {}
     document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+    // prototype only: which booking layout to show
+    var o = new URLSearchParams(location.search).get('option');
+    // prototype: back from signing in, reopen the option that was left
+    if (!o) try { if ((o = sessionStorage.getItem('sba-mo-option'))) history.replaceState(null, '', '?option=' + o); } catch (e) {}
+    try { sessionStorage.removeItem('sba-mo-option'); } catch (e) {}
+    if (/^[123]$/.test(o)) document.documentElement.dataset.option = o;
   })();
 </script>
 <link rel="preload" href="fonts/SourceSerif4-Light-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=20261118a">
 <link rel="stylesheet" href="assets/v2.css?v=20261218b">
+<link rel="stylesheet" href="assets/v2/make-offering.css?v=38">
 </head>
 <body data-page="make-offering">
 
@@ -87,97 +94,147 @@
   </div>
 </section>
 
-<form class="mo-layout" id="offerForm" novalidate>
+<form class="mo-layout mb-layout" id="offerForm" data-pickers novalidate>
   <div class="mo-main">
 
     <!-- 1 · Offerings -->
-    <section class="mo-step" aria-labelledby="s1">
-      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">1</span><div><h2 id="s1">Choose your offerings</h2><p>Select one or more rituals.</p></div></header>
+    <section class="mo-step" id="stepOfferings" aria-labelledby="s1">
+      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">1</span><div><h2 id="s1">Choose your offerings</h2><p>Select one or more.</p></div></header>
       <fieldset class="mo-offerings" aria-describedby="offering-error">
         <legend class="visually-hidden">Offerings</legend>
-          <label class="mo-off">
-            <input type="checkbox" name="offering" value="abhishekam">
-            <span class="mo-off-img"><img src="assets/offering-abhishekam-card.jpg?v=2" width="640" height="928" alt="Om Swami pouring milk over the idol of Sri Hari during Abhishekam" loading="lazy"></span>
-            <span class="mo-off-check" aria-hidden="true"></span>
-            <span class="mo-off-body"><b><i class="mo-dot" style="--c: var(--c-abhishekam)" aria-hidden="true"></i>Abhishekam</b><small>Sacred bathing of Sri Hari</small><em class="mo-off-fee" data-fee="abhishekam"></em></span>
-          </label>
-          <label class="mo-off">
-            <input type="checkbox" name="offering" value="aarti">
-            <span class="mo-off-img"><img src="assets/offering-aarti-card.jpg?v=4" width="640" height="928" alt="Om Swami offering the Aarti lamp to Sri Hari, adorned in silk and garlands" loading="lazy"></span>
-            <span class="mo-off-check" aria-hidden="true"></span>
-            <span class="mo-off-body"><b><i class="mo-dot" style="--c: var(--c-aarti)" aria-hidden="true"></i>Aarti</b><small>The lamp offered with the Sri Hari Aarti</small><em class="mo-off-fee" data-fee="aarti"></em></span>
-          </label>
-          <label class="mo-off">
-            <input type="checkbox" name="offering" value="sahasranama">
-            <span class="mo-off-img"><img src="assets/offering-sahasranama-card.jpg?v=4" width="640" height="928" alt="The idol of Sri Hari in a white and gold dhoti, with a garland of white and yellow flowers" loading="lazy"></span>
-            <span class="mo-off-check" aria-hidden="true"></span>
-            <span class="mo-off-body"><b><i class="mo-dot" style="--c: var(--c-sahasranama)" aria-hidden="true"></i>Sahasranama</b><small>A thousand names chanted for you</small><em class="mo-off-fee" data-fee="sahasranama"></em></span>
-          </label>
-          <label class="mo-off">
-            <input type="checkbox" name="offering" value="sringar">
-            <span class="mo-off-img"><img src="assets/offering-sringar-card.jpg?v=4" width="640" height="928" alt="The idol of Sri Hari adorned in golden silk, with a garland of flowers" loading="lazy"></span>
-            <span class="mo-off-check" aria-hidden="true"></span>
-            <span class="mo-off-body"><b><i class="mo-dot" style="--c: var(--c-sringar)" aria-hidden="true"></i>Sringar</b><small>Adorning the Lord in silk and flowers</small><em class="mo-off-fee" data-fee="sringar"></em></span>
-          </label>
+        <label class="mo-off mb-off">
+          <input type="checkbox" name="offering" value="abhishekam">
+          <span class="mo-off-img"><img src="assets/offering-abhishekam-card.jpg?v=2" width="640" height="928" alt="Om Swami pouring milk over the idol of Sri Hari during Abhishekam"></span>
+          <span class="mo-off-check" aria-hidden="true"></span>
+          <span class="mo-off-body"><b><span class="ic" style="--i:url('icons/off-abhishekam.svg');--s:18px" aria-hidden="true"></span>Abhishekam</b><small data-times="abhishekam"></small><em class="mo-off-fee" data-fee="abhishekam"></em></span>
+        </label>
+        <label class="mo-off mb-off">
+          <input type="checkbox" name="offering" value="aarti">
+          <span class="mo-off-img"><img src="assets/offering-aarti-card.jpg?v=4" width="640" height="928" alt="Om Swami offering the Aarti lamp to Sri Hari, adorned in silk and garlands"></span>
+          <span class="mo-off-check" aria-hidden="true"></span>
+          <span class="mo-off-body"><b><span class="ic" style="--i:url('icons/off-aarti.svg');--s:18px" aria-hidden="true"></span>Aarti</b><small data-times="aarti"></small><em class="mo-off-fee" data-fee="aarti"></em></span>
+        </label>
+        <label class="mo-off mb-off">
+          <input type="checkbox" name="offering" value="sahasranama">
+          <span class="mo-off-img"><img src="assets/offering-sahasranama-card.jpg?v=4" width="640" height="928" alt="The idol of Sri Hari in a white and gold dhoti, with a garland of white and yellow flowers"></span>
+          <span class="mo-off-check" aria-hidden="true"></span>
+          <span class="mo-off-body"><b><span class="ic" style="--i:url('icons/off-sahasranama.svg');--s:18px" aria-hidden="true"></span>Sahasranama</b><small data-times="sahasranama"></small><em class="mo-off-fee" data-fee="sahasranama"></em></span>
+        </label>
+        <label class="mo-off mb-off">
+          <input type="checkbox" name="offering" value="sringar">
+          <span class="mo-off-img"><img src="assets/offering-sringar-card.jpg?v=4" width="640" height="928" alt="The idol of Sri Hari adorned in golden silk, with a garland of flowers"></span>
+          <span class="mo-off-check" aria-hidden="true"></span>
+          <span class="mo-off-body"><b><span class="ic" style="--i:url('icons/off-sringar.svg');--s:18px" aria-hidden="true"></span>Sringar</b><small data-times="sringar"></small><em class="mo-off-fee" data-fee="sringar"></em></span>
+        </label>
       </fieldset>
-      <p class="field-hint">Abhishekam and Sringar can be booked for any day of the year.</p>
       <p class="field-error" id="offering-error" hidden></p>
     </section>
 
-    <!-- 2 · Date -->
-    <section class="mo-step" aria-labelledby="s2">
-      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">2</span><div><h2 id="s2">Choose your dates</h2><p>Each day shows the offerings performed at the Mandir. Select one or more days that hold every offering you chose; select a day again to remove it.</p></div></header>
-      <!-- the year's special days: the toggle's own card opens to hold them -->
-      <div class="mo-sp-card" id="spCard">
-        <label class="mo-sp-toggle">
-          <span class="mo-sp-toggle-copy"><b id="spTitle">View All 2026 Special Offerings</b></span>
-          <input type="checkbox" role="switch" id="specialToggle">
-          <span class="mo-switch" aria-hidden="true"></span>
-        </label>
-        <div class="mo-sp" id="special" hidden><div class="mo-sp-list" id="specialList"></div></div>
-      </div>
-      <div class="mo-cal">
-        <div class="mo-cal-head">
-          <button class="mo-cal-nav" type="button" id="calPrev" aria-label="Previous month"><span class="ic" style="--i:url('icons/chevron-left.svg');--s:16px" aria-hidden="true"></span></button>
-          <p class="mo-cal-month" id="calMonth" aria-live="polite"></p>
-          <button class="mo-cal-nav" type="button" id="calNext" aria-label="Next month"><span class="ic" style="--i:url('icons/chevron-right.svg');--s:16px" aria-hidden="true"></span></button>
+    <!-- 2 · Dates and time, together -->
+    <section class="mo-step" id="stepWhen" aria-labelledby="s2">
+      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">2</span><div><h2 id="s2">Choose dates and time</h2><p id="whenLede"></p></div></header>
+      <div class="mb-when" id="when">
+        <!-- who these dates are for: always on show -->
+        <div class="mb-scope" id="scope"></div>
+        <div class="mb-notes" id="notes" aria-live="polite"></div>
+
+        <div class="mb-when-grid">
+          <div class="mb-dates">
+            <div class="mb-methods" role="group" aria-label="How to choose dates" id="methods">
+              <button type="button" class="cr-filter" data-method="days" aria-pressed="true">Specific dates</button>
+              <button type="button" class="cr-filter" data-method="range" aria-pressed="false">Date range</button>
+              <button type="button" class="cr-filter" data-method="occasion" aria-pressed="false">Special occasion</button>
+            </div>
+
+            <div class="mb-method" id="m-range" hidden>
+              <div class="mb-two">
+                <div class="field"><label for="rFrom">From</label><div class="input"><input type="date" id="rFrom"></div></div>
+                <div class="field"><label for="rTo">To</label><div class="input"><input type="date" id="rTo"></div></div>
+              </div>
+              <p class="field-hint" id="rHint"></p>
+            </div>
+
+            <div class="mb-method" id="m-occasion" hidden>
+              <div class="field">
+                <label for="occ">Occasion</label>
+                <div class="input select"><select id="occ">
+                  <option value="">Choose an occasion</option>
+                  <optgroup label="Family">
+                    <option value="birthday">Your birthday</option>
+                    <option value="dependent">Dependant’s birthday</option>
+                    <option value="anniversary">Marriage anniversary</option>
+                  </optgroup>
+                  <optgroup label="Festivals">
+                    <option value="navratri">Navratri</option>
+                    <option value="diwali">Diwali</option>
+                    <option value="dussehra">Dussehra</option>
+                    <option value="padwa">Padwa</option>
+                  </optgroup>
+                  <optgroup label="Special days of the year">
+                    <option value="Ekadashi">Ekadashi</option>
+                    <option value="Purnima">Purnima</option>
+                    <option value="Amavasya">Amavasya</option>
+                  </optgroup>
+                </select></div>
+              </div>
+              <div id="occBody"></div>
+            </div>
+
+            <div class="mb-cal">
+              <div class="mb-cal-head">
+                <button class="mo-cal-nav" type="button" id="calPrev" aria-label="Previous month"><span class="ic" style="--i:url('icons/chevron-left.svg');--s:16px" aria-hidden="true"></span></button>
+                <p class="mo-cal-month" id="calMonth" aria-live="polite"></p>
+                <button class="mo-cal-nav" type="button" id="calNext" aria-label="Next month"><span class="ic" style="--i:url('icons/chevron-right.svg');--s:16px" aria-hidden="true"></span></button>
+              </div>
+              <div class="mb-dow" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+              <div class="mb-grid" id="calDays" role="group" aria-labelledby="calMonth"></div>
+            </div>
+            <p class="mb-count" id="calCount"></p>
+            <p class="field-error" id="date-error" hidden></p>
+          </div>
+
+          <div class="mb-side">
+            <fieldset class="mb-time">
+              <legend>Time</legend>
+              <p class="mb-side-hint" id="timeHint">Applies to every date chosen.</p>
+              <div class="mb-radios" id="times">
+                <label class="mb-radio"><input type="radio" name="time" value="morning"><span>All mornings</span></label>
+                <label class="mb-radio"><input type="radio" name="time" value="evening"><span>All evenings</span></label>
+                <label class="mb-radio"><input type="radio" name="time" value="both"><span>Mornings and evenings</span></label>
+              </div>
+              <ul class="mb-slotlist" id="slotList"></ul>
+            </fieldset>
+            <div class="mb-key">
+              <h3>Calendar key</h3>
+              <ul class="mb-legend">
+                <li><span class="mb-k" aria-hidden="true">5</span>Available</li>
+                <li><span class="mb-k sel" aria-hidden="true">5</span>Selected</li>
+                <li><span class="mb-k today" aria-hidden="true">5</span>Today</li>
+                <li><span class="mb-k off" aria-hidden="true">5</span>Unavailable</li>
+              </ul>
+              <ul class="mb-legend" id="dotLegend"></ul>
+            </div>
+          </div>
         </div>
-        <div class="mo-dow" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
-        <div class="mo-grid" id="calDays"></div>
       </div>
-      <ul class="mo-legend" aria-label="Legend">
-        <li><span class="mo-dot" style="--c: var(--c-aarti)"></span>Aarti</li>
-        <li><span class="mo-dot" style="--c: var(--c-abhishekam)"></span>Abhishekam</li>
-        <li><span class="mo-dot" style="--c: var(--c-sahasranama)"></span>Sahasranama</li>
-        <li><span class="mo-dot" style="--c: var(--c-sringar)"></span>Sringar</li>
-        <li class="mo-legend-sep"><span class="mo-key mo-key-today" aria-hidden="true"></span>Today</li>
-        <li><span class="mo-key mo-key-sel" aria-hidden="true"></span>Selected</li>
-        <li><span class="mo-key mo-key-off" aria-hidden="true"></span>Unavailable</li>
-      </ul>
-      <p class="mo-picked" id="calPicked" aria-live="polite" hidden></p>
-      <p class="field-error" id="date-error" hidden></p>
+
+      <!-- Reserved: weekly, monthly and yearly packages go here once their pricing is confirmed. Not designed yet. -->
+      <div class="mb-reserved"><span class="mb-tag">Placeholder</span><p>Space for weekly, monthly and yearly packages. Pricing to be confirmed.</p></div>
     </section>
 
-    <!-- 3 · Time -->
-    <section class="mo-step" aria-labelledby="s3">
-      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">3</span><div><h2 id="s3">Choose a time</h2><p id="slotLede">The times each offering is performed. The times you tick apply to every date you chose.</p></div></header>
-      <div class="mo-slots" id="slots"></div>
-      <p class="field-error" id="slot-error" hidden></p>
-    </section>
-
-    <!-- 4 · On behalf of -->
-    <section class="mo-step" aria-labelledby="s4">
-      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">4</span><div><h2 id="s4">Who is it for?</h2><p>The offering is made in this name. You may add the occasion or a prayer.</p></div></header>
-      <div class="mo-fields">
+    <!-- 3 · On behalf of -->
+    <section class="mo-step" id="stepWho" aria-labelledby="s4">
+      <header class="mo-step-head"><span class="mo-num" aria-hidden="true">3</span><div><h2 id="s4">Who is it for?</h2><p>The offering is made in this name. You may add a prayer.</p></div></header>
+      <div class="mo-fields" id="whoFields">
         <div class="field">
           <label for="behalf">Offered on behalf of<span class="req" aria-hidden="true"> *</span></label>
           <div class="input"><input id="behalf" name="behalf" placeholder="Full name of the person" autocomplete="name" required aria-describedby="behalf-error"></div>
           <p class="field-error" id="behalf-error" hidden></p>
         </div>
         <div class="field">
-          <label for="pan">PAN Number<span class="req" aria-hidden="true"> *</span></label>
-          <div class="input"><input id="pan" name="pan" placeholder="ABCDE1234F" autocomplete="off" autocapitalize="characters" maxlength="10" required aria-describedby="pan-hint pan-error"></div>
-          <p class="field-hint" id="pan-hint">Needed for your receipt.</p>
+          <label for="pan">Enter PAN number<span class="req" aria-hidden="true"> *</span></label>
+          <div class="input"><input id="pan" name="pan" placeholder="ABCDE1234F" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required aria-describedby="pan-hint pan-error"></div>
+          <p class="field-hint" id="pan-hint">5 letters, 4 numbers, 1 letter. Needed for your receipt.</p>
           <p class="field-error" id="pan-error" hidden></p>
         </div>
         <div class="field mo-wide">
@@ -188,13 +245,20 @@
     </section>
   </div>
 
-  <!-- Summary: follows you down the page on wide screens -->
-  <aside class="mo-summary" aria-labelledby="sumTitle">
-    <div class="mo-sum-card">
+  <!-- Cart: beside the steps on wide screens; a bar at the foot of the screen that opens, on small ones -->
+  <div class="mb-scrim" id="cartScrim" hidden></div>
+  <aside class="mo-summary mb-cart" id="cart" aria-labelledby="sumTitle">
+    <button type="button" class="mb-bar" id="cartBar" aria-expanded="false" aria-controls="cartBody">
+      <span class="mb-bar-copy"><b id="barTitle"></b><small id="barSub"></small></span>
+      <strong id="barTotal">₹0</strong>
+      <span class="mb-bar-chev" aria-hidden="true"><span class="ic" style="--i:url('icons/chevron-up.svg');--s:16px"></span></span>
+    </button>
+    <div class="mo-sum-card" id="cartBody">
       <h2 class="mo-sum-title" id="sumTitle">Your offering</h2>
-      <p class="mo-sum-date" id="sumDate">No dates chosen yet</p>
-      <ul class="mo-sum-list" id="sumList"></ul>
-      <p class="mo-sum-empty" id="sumEmpty">Choose an offering to begin.</p>
+      <div class="mb-scroll">
+        <div class="mb-items" id="sumList" tabindex="-1"></div>
+        <div id="cartWho"></div>
+      </div>
       <div class="mo-sum-total"><span>Total</span><strong id="sumTotal">₹0</strong></div>
       <div class="donate-consent mo-consent">
         <label class="check">
@@ -205,10 +269,11 @@
       </div>
       <button class="btn btn-primary mo-pay" type="submit"><span>Proceed to pay</span><span class="ic" style="--i:url('icons/chevron-right.svg');--s:13px" aria-hidden="true"></span></button>
       <p class="auth-status" id="moStatus" role="status" hidden></p>
-      <p class="mo-sum-note">The schedule and amounts shown are placeholders until the Ashram confirms them. Indian payments go through Razorpay, international ones through Stripe.</p>
+      <p class="mo-sum-note">Schedule and amounts are placeholders until the Ashram confirms them. Payments go through Razorpay in India and Stripe elsewhere.</p>
     </div>
   </aside>
 </form>
+<p class="visually-hidden" id="live" role="status"></p>
 
 </main>
 
@@ -237,7 +302,8 @@
 <script src="assets/site.js?v=20261118r"></script>
 <script src="assets/chat.js?v=3"></script>
 <script src="assets/v2/crumb-float.js?v=5"></script>
-<script src="assets/make-offering.js?v=20261216b"></script>
+<script src="assets/v2/pickers.js?v=6"></script>
+<script src="assets/make-offering.js?v=20261225d"></script>
 <!-- Site options: switch versions and scroll clouds -->
 <div class="site-picker" id="sitePicker">
   <div class="site-menu" role="menu" aria-label="Site options"></div>
