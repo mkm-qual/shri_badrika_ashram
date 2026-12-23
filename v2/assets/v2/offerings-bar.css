@@ -1,0 +1,22 @@
+/* Offerings page: the offering names and Make Offerings, held under the header */
+.off-bar { position: absolute; top: 100%; left: var(--gutter); right: var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 6px 0 10px;
+  visibility: hidden; opacity: 0; transform: translateY(-8px); transition: opacity var(--t-pop-out, .2s) ease, transform var(--t-pop-out, .2s) var(--ease-out, ease), visibility 0s var(--t-pop-out, .2s); }
+.off-bar.show { visibility: visible; opacity: 1; transform: none; transition-duration: var(--t-pop-in, .26s); transition-delay: 0s; }
+.off-bar-links { position: relative; flex: 1; min-width: 0; display: flex; gap: clamp(20px, 3vw, 44px); overflow-x: auto; scrollbar-width: none; }
+.off-bar-links::-webkit-scrollbar { display: none; }
+.off-bar-links a { flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 2px solid transparent; font: 300 var(--fs-lg)/1.2 var(--font-heading); letter-spacing: -.01em; color: var(--ink-muted); white-space: nowrap; }
+.off-bar-links a:hover { color: var(--ink); }
+.off-bar-links a[aria-current] { border-bottom-color: var(--btn-primary); color: var(--ink); font-weight: 400; }
+.off-bar-links a:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--ink); border-radius: 4px; }
+.off-bar-links span { font: 400 var(--fs-xs)/1 var(--font-body); color: var(--saffron); }
+.off-bar .btn { flex-shrink: 0; min-height: 44px; padding-block: 0; align-items: center; white-space: nowrap; }
+.offering { scroll-margin-top: var(--off-bar-top, 132px); }   /* jumps land clear of the header and this bar */
+@media (max-width: 768px) {
+  .off-bar { gap: 12px; }
+  .off-bar-links { gap: 14px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+  .off-bar-links a:last-child { margin-right: 20px; }
+  .off-bar-links span { display: none; } .off-bar-links a { font-size: 16px; }
+  .off-bar .btn { padding-inline: 14px; }
+  .off-bar .btn img { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .off-bar, .off-bar.show { transition: none; transform: none; } }
