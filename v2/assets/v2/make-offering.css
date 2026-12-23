@@ -65,8 +65,9 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 /* small screens: a bar at the foot of the screen that opens into the cart */
 @media (max-width: 1100px) {
   body { padding-bottom: 72px; }
-  .chat-fab { bottom: 88px; }
-  .site-picker { bottom: 156px; }
+  body .site-picker { display: none; }   /* the preview's version switcher would cover the form; other pages have it */
+  .mo-main .chat-fab { position: static; z-index: auto; align-self: center; gap: 8px; width: auto; height: 44px; margin-top: -16px; padding: 0 18px; border: 1px solid var(--rule); background: var(--card-bg); color: var(--ink); box-shadow: none; }
+  .mo-main .chat-fab-label { position: static; width: auto; height: auto; clip: auto; font: 400 var(--fs-ui)/1.2 var(--font-body); }
   .mb-cart { position: fixed; inset: auto 0 0; top: auto; z-index: 35; display: flex; flex-direction: column; max-height: 85dvh; border-top: 1px solid var(--rule); background: var(--card-bg); box-shadow: 0 -6px 24px var(--shadow); }
   .mb-cart.open { z-index: 46; border-radius: 20px 20px 0 0; }
   .mb-bar { display: flex; align-items: center; gap: 14px; flex-shrink: 0; width: 100%; min-height: 72px; padding: 10px var(--gutter); border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -277,3 +278,18 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 /* offering names in the heading serif, as in the calendar and the cart */
 .wp-offer { font: 400 18px/1.2 var(--font-heading); letter-spacing: -.01em; }
 @media (max-width: 768px) { .wp-offer { gap: 7px; font-size: 16px; } }
+/* phones */
+@media (max-width: 768px) {
+  #wpNote { scroll-margin-bottom: 96px; }
+  .mb-note { padding: 12px 14px; font-size: var(--fs-ui); line-height: var(--lh-ui); } .mb-note .mb-link { margin-block: -6px; }
+  .wp-day small { font-size: 12px; }
+  .mb-layout .wp-jump .input { flex-shrink: 0; width: 46px; height: 46px; }
+  .pr-card textarea { resize: none; }
+}
+/* narrow phones: names keep their full width, dates get a line each */
+@media (max-width: 374px) {
+  .wp-offers { grid-template-columns: auto 1fr; } .wp-offer { padding-inline: 9px; gap: 6px; }
+  .wp-kind { padding: 0 3px; font-size: 13px; }
+  .wp-nav .mo-cal-month { font-size: 18px; }
+}
+@media (max-width: 350px) { .wp-row .field { flex-basis: 100%; } .wp-offer { font-size: 15px; } .wp-line .wp-slot { padding-inline: 4px; font-size: 13px; } .wp-line .wp-slot .ic { display: none; } .wp-nav { gap: 5px; } .wp-nav .mo-cal-month { font-size: 16px; } }

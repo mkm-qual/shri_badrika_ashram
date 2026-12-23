@@ -1007,3 +1007,16 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .v2-series .group-dates li:first-child { border-color: var(--rule); color: inherit; }   /* the next one is marked by script, not position */
 .v2-series .group-dates li.is-next { border-color: var(--btn-primary); color: var(--ink); }
 .v2-series .event-meta > div { white-space: nowrap; }
+
+/* narrow phones (under 375px): the logo gives way so the header, with the account button, fits the screen */
+@media (max-width: 374px) {
+  .nav { --logo-w: calc(100vw - 164px); }
+  .nav-brand img.m-only { width: var(--logo-w); }
+  .nav-brand a { max-width: var(--logo-w); }
+  .nav.crumb-on .nav-brand a { max-width: calc(var(--logo-w) * .2); }   /* the lotus alone */
+}
+@media (max-width: 1100px) { .ct-layout { grid-template-columns: minmax(0, 1fr); } }   /* the contact form keeps to the screen's width */
+@media (max-width: 374px) {   /* both booking steps on one line, without the rule between them */
+  .bk-steps { gap: 8px; justify-content: space-between; } .bk-step, .bk-step-btn { gap: 6px; }
+  .bk-step:not(:last-child)::after { content: none; } .bk-step-name { font-size: 13px; }
+}
