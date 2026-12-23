@@ -204,6 +204,13 @@ function show(k) {
   target[k]().addEventListener('input', () => { if (target[k]().getAttribute('aria-invalid') === 'true') show(k); });
 });
 $('terms').addEventListener('change', () => show('terms'));
+// small screens: the form ends in a button that opens the cart, once the name and PAN are in
+$('review').addEventListener('click', () => {
+  const bad = ['behalf', 'pan'].filter(k => !show(k))[0];
+  if (!bad) { openCart(true); return; }
+  target[bad]().closest('.field').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' });
+  target[bad]().focus({ preventScroll: true });
+});
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!planner.stage()) { openCart(false, false); planner.next(); return; }
@@ -412,7 +419,7 @@ const planner = (() => {
     list.forEach(([k, t, s]) => put(k, t, s, true));
     // a birthday or festival added here is already the occasion for those dates
     if (FAMILY[S.when] || FESTIVALS[S.when]) { const name = occasionName(); list.forEach(([, t]) => { if (!notes.get(t)) notes.set(t, name); }); }
-    S.note = { wasNotes, text: `<b>Added ${plural(list.length, 'booking')}.</b>${left.map(([k, d]) => ` ${nameOf(k)} isn’t available on ${daysLine(d)}, so ${d.length > 1 ? 'those were' : 'that was'} left out.`).join('')}`, before };
+    S.note = { wasNotes, text: `<b>Added ${plural(list.length, 'booking')}.</b>${left.map(([k, d]) => ` ${nameOf(k)} isn’t available on ${d.length > 7 ? `${d.length} of these days` : daysLine(d)}, so ${d.length > 1 ? 'those were' : 'that was'} left out.`).join('')}`, before };
     moveTo(Math.min(...list.map(x => x[1])));
   };
 
@@ -454,7 +461,7 @@ const planner = (() => {
       S.offers.clear(); S.picked.clear(); S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = 0; moveTo(+today);
       keep('.wp-offer'); say('Choices cleared.');
     }
-    if (b.id === 'wpAdd') { add(); keep('#wpUndo'); }
+    if (b.id === 'wpAdd') { add(); keep('#wpUndo'); if (phone.matches) $('wpNote').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'nearest' }); }
     if (b.id === 'wpUndo') { notes.clear(); S.note.wasNotes.forEach(([t, x]) => notes.set(t, x)); S.note.before.forEach(([k, list]) => { grid[k].clear(); list.forEach(([t, set]) => grid[k].set(t, set)); }); S.note = null; keep('#wpAdd'); }
     if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(Math.max(+today, +dayAfter(new Date(S.start), b.id === 'wpNext' ? 7 : -7))); keep(`#${b.id}`); }
   });
@@ -492,3 +499,10 @@ const planner = (() => {
 const asked = new URLSearchParams(location.search).get('offering');
 if (NAMES.includes(asked)) planner.offer(asked);
 render();
+
+// small screens: the chat button would float over prices and fields here, so it sits under the form instead
+const chatFab = document.querySelector('.chat-fab');
+if (chatFab) {
+  const place = () => { small.matches ? form.querySelector('.mo-main').append(chatFab) : document.body.append(chatFab); };
+  small.addEventListener('change', place); place();
+}
