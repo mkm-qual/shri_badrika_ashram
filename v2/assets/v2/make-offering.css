@@ -372,3 +372,29 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .sd-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* the optional time: typed on a computer, the phone's own wheel on a phone */
 .ti-time { grid-column: 1 / -1; } .ti-date .ti-time .input { padding: 0 14px; } .ti-time input { width: 100%; min-width: 0; height: 100%; border: 0; background: none; color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; text-align: left; } .ti-time input::-webkit-date-and-time-value { text-align: left; } .ti-time input::-webkit-calendar-picker-indicator { display: none; }
+/* ----- the choices written as a sentence: the words that can be changed are underlined ----- */
+.wp-links { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.sn { padding: 6px 0 2px; }
+.sn-text { max-width: 30em; font: 300 28px/1.75 var(--font-heading); letter-spacing: -0.01em; color: var(--ink); text-wrap: pretty; }
+.sn-hold .field, .sn-hold .input { display: inline; height: auto; padding: 0; border: 0; background: none; box-shadow: none; } .sn-hold .input.select::after { content: none; }
+.sn-hold label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sn-hold { white-space: nowrap; }   /* a comma or full stop stays with its word */
+.sn-hold .pk-btn, .sn .input.select .pk-btn { display: inline; height: auto; max-width: 100%; padding: 0; border-radius: 4px; font: inherit; letter-spacing: inherit; color: var(--ink); white-space: normal; text-align: left; }
+.sn-hold .pk-btn > .ic { display: none; } .sn-hold .pk-value { overflow: visible; white-space: normal; text-decoration: underline; text-decoration-color: var(--btn-primary); text-decoration-thickness: 1.5px; text-underline-offset: 7px; transition: text-decoration-color var(--t-hover) ease; }
+.sn-hold .pk-btn.empty .pk-value { color: var(--ink-muted); text-decoration-style: dashed; text-decoration-color: var(--ink-muted); text-decoration-thickness: 1px; }
+.sn-hold .pk-btn:hover .pk-value, .sn-hold .pk-btn[aria-expanded="true"] .pk-value { text-decoration-color: var(--ink); } .sn-hold .pk-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sn .pk-pop { white-space: normal; letter-spacing: normal; }
+.sn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; } .mb-layout .sn-foot #wpHint { flex: 1 1 260px; padding: 0; } .sn-foot #wpHint:empty { display: none; }
+@media (max-width: 768px) { .sn-text { font-size: 22px; line-height: 2; } .sn-foot { margin-top: 14px; } .mb-layout .sn-foot .wp-add { flex: 1 1 100%; width: 100%; margin: 0; } .wp-top .wp-label, .wp-links .mb-link { white-space: nowrap; } .wp-links { gap: 14px; } .mb-layout .wp-links .mb-link { margin: 0; padding-inline: 0; font-size: var(--fs-sm); } }
+/* groups in a list: a clear heading over each, and a line between them */
+.pk-group { padding: 10px 10px 6px; font-weight: 500; color: var(--ink); }
+.pk-list [role="group"] + [role="group"] { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 4px; }
+.pk-cols { max-height: calc(100dvh - 16px); padding: 8px; } .pk-cols:popover-open { display: grid; grid-template-columns: auto auto; }
+.pk-cols .pk-group { position: static; } .pk-cols [role="group"] + [role="group"] { margin: 0 0 0 8px; padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--rule); }
+@media (max-width: 480px) { .pk-cols { padding: 6px; } .pk-cols .pk-opt { gap: 4px; padding-inline: 8px; font-size: 14px; } .pk-cols .pk-group { padding-inline: 8px; } .pk-cols [role="group"] + [role="group"] { margin-left: 4px; padding-left: 4px; } }
+/* each calendar box says its state: Selected is in the cart, Shortlisted is chosen above but not added yet */
+.wp-slot small { display: block; font-size: 11px; line-height: 1.1; }
+.wp-table .wp-slot { flex-direction: column; gap: 2px; max-width: 72px; height: 44px; }   /* one height, so rows stay still as states change */
+.wp-table .wp-slot:has(small) .ic { --s: 15px !important; }
+.wp-list .wp-slot { height: 52px; text-align: left; } .wp-list .wp-slot small { margin-top: 4px; }
+.doc-dialog { flex-direction: column; }   /* also while it fades out, once it is no longer [open] */
