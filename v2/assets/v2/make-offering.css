@@ -398,3 +398,15 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .wp-table .wp-slot:has(small) .ic { --s: 15px !important; }
 .wp-list .wp-slot { height: 52px; text-align: left; } .wp-list .wp-slot small { margin-top: 4px; }
 .doc-dialog { flex-direction: column; }   /* also while it fades out, once it is no longer [open] */
+/* say it instead: the microphone before the sentence, and its recorder */
+.sn-mic { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0 12px 0 -10px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); vertical-align: middle; cursor: pointer; transition: color var(--t-hover) ease; }
+.sn-mic .ic { --s: 20px !important; } .sn-mic::after { content: ""; position: absolute; right: 0; top: 50%; height: 24px; margin-top: -12px; border-right: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); } .sn-mic:hover { color: var(--btn-primary); } .sn-mic:focus-visible, .say-mic:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.say-rec { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0 2px; } .say-rec p { margin: 0; font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.say-rec [hidden], .say-dialog [hidden] { display: none; }
+.say-mic { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 50%; background: var(--btn-primary); color: var(--btn-primary-ink); cursor: pointer; }
+.say-stop { width: 22px; height: 22px; border-radius: 5px; background: currentColor; }
+.say-dialog.live .say-mic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--btn-primary); opacity: .35; z-index: -1; animation: say-wave 1.6s var(--ease-out) infinite; } .say-rec { isolation: isolate; }
+@keyframes say-wave { to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .say-dialog.live .say-mic::before { animation: none; transform: scale(1.18); } }
+.say-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .say-dialog textarea { resize: none; }
+@media (max-width: 768px) { .sn-mic { width: 44px; height: 44px; margin-left: -12px; } }

@@ -372,6 +372,7 @@ const planner = (() => {
   const DATES = ['range', 'week', 'month', 'year'];
   const OCCASIONS = { family: Object.entries(FAMILY), lunar: LUNAR.map(x => [x, x]) };
   const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0, tithi: null, many: false };   // many: in the sentence, a range still waiting for its last day
+  let aside = '';   // what a spoken request asked for that couldn't be used
   let saved = '';   // the name a day was just saved under, said once beside Add
   const el = document.createElement('section');
   el.className = 'mo-step'; el.id = 'planner'; el.setAttribute('aria-labelledby', 'wpTitle');
@@ -585,7 +586,7 @@ const planner = (() => {
   const own = (id, label, inner = '', more = '') => `<div class="field"><label for="${id}">${label}</label><div class="input select"><select id="${id}"${more}>${inner}</select></div></div>`;
   const OWN = { offers: own('snOffers', 'Offerings', NAMES.map(k => `<option value="${k}">${nameOf(k)}</option>`).join(''), ' multiple'), every: own('snEvery', 'How often'), times: own('snTimes', 'How many times'),
     kind: own('snKind', 'When', [['day', 'several', 'week', 'month', 'year'], ['family', 'festival', 'lunar']].map((g, i) => `<optgroup label="${i ? 'Occasions' : 'Dates'}">${g.map(k => `<option value="${k}">${KIND_SAY[k][0].toUpperCase()}${KIND_SAY[k].slice(1)}</option>`).join('')}</optgroup>`).join(''), ' data-columns') };
-  $('snText').innerHTML = `<span>I would like to offer</span>${PARTS.map(([p]) => `<span data-part="${p}"> <span class="sn-pre"></span><span class="sn-hold">${OWN[p] || ''}<span class="sn-post"></span></span></span>`).join('')}`;
+  $('snText').innerHTML = `<button type="button" class="sn-mic" id="snMic" aria-haspopup="dialog" aria-label="Say your offering" title="Say your offering">${ic('mic', 20)}</button><span>I would like to offer</span>${PARTS.map(([p]) => `<span data-part="${p}"> <span class="sn-pre"></span><span class="sn-hold">${OWN[p] || ''}<span class="sn-post"></span></span></span>`).join('')}`;
   const part = (p) => $('snText').querySelector(`[data-part="${p}"]`);
   const homes = new Map();   // a borrowed field → the mark it goes back to
   const setSentence = (on) => {
@@ -600,7 +601,7 @@ const planner = (() => {
     try { sessionStorage.setItem('sba-offer-view', on ? 'sentence' : 'form'); } catch (e) {}
   };
   const quietHint = ({ days, list, nothing, ready, single }) => {
-    const says = [!days.length && FAMILY[S.when] ? familyHint() : '', repeating() && S.times && moves() ? (FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : tithi() ? 'Later years use the same tithi.' : 'Later years use the same days of the lunar calendar.') : '',
+    const says = [safe(aside), !days.length && FAMILY[S.when] ? familyHint() : '', repeating() && S.times && moves() ? (FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : tithi() ? 'Later years use the same tithi.' : 'Later years use the same days of the lunar calendar.') : '',
       saved ? `Saved as ${safe(saved)} in My special days.` : ready && !list.length ? nothing : ready && single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : ready && [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].filter(Boolean);
     return says.length ? `<p class="field-hint">${says.join(' ')}</p>` : '';
   };
@@ -775,7 +776,7 @@ const planner = (() => {
   const setKind = (kind) => { if (kind === S.kind) return; S.kind = kind; S.when = DATES.includes(kind) ? kind : ''; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; S.picked.clear(); moveTo(+today); };
   const keep = (sel) => { render(); el.querySelector(sel)?.focus({ preventScroll: true }); };
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset; saved = '';
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset; saved = aside = '';
     if (d.slot) { const [k, t, s] = d.slot.split('|'); put(k, +t, s, has(k, +t, s) ? '' : newAdd(k, 'Picked in the calendar', `cal-${k}`)); keep(`[data-slot="${d.slot}"]`); }
     if (d.offer) { S.offers[S.offers.has(d.offer) ? 'delete' : 'add'](d.offer); keep(`[data-offer="${d.offer}"]`); }
     if (d.kind) { setKind(d.kind); keep(`[data-kind="${d.kind}"]`); }
@@ -790,7 +791,7 @@ const planner = (() => {
     if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(Math.max(+today, +dayAfter(new Date(S.start), b.id === 'wpNext' ? 7 : -7))); keep(`#${b.id}`); }
   });
   el.addEventListener('change', (e) => {
-    const id = e.target.id; saved = '';
+    const id = e.target.id; saved = aside = '';
     if (id === 'wpWho') S.who = e.target.value;
     if (id === 'snOffers') S.offers = new Set([...e.target.selectedOptions].map(o => o.value));
     if (id === 'snKind') { const k = e.target.value, range = k === 'day' || k === 'several'; setKind(range ? 'range' : k); if (range) { S.many = k === 'several'; S.to = 0; } }
@@ -838,11 +839,33 @@ const planner = (() => {
     S.kind = 'lunar'; S.when = `my-${id}`; if (mine().tithi) S.tithi = tithiFrom(mine().tithi);
     S.from = S.to = nextMine(mine()); follow(); render();
   };
-  // the sentence opens from make-offering.html?view=sentence, or if it was the last one used in this visit
+  // opens as the sentence, unless the form was asked for (?view=form) or was the last one used in this visit
   let view = new URLSearchParams(location.search).get('view');
   try { view ||= sessionStorage.getItem('sba-offer-view'); } catch (e) {}
-  setSentence(view === 'sentence');
-  return { useTithi, useDay, render: renderAll, stage: () => stage,
+  setSentence(view !== 'form');
+  // from a spoken request (speak.js): only what was said changes, and anything left out stays a question in the sentence
+  const fill = (f) => {
+    if (stage) setStage(0);
+    // an offering with a date is a whole new request; a date that can't be used never leaves the old one standing
+    if (f.offers.length && (f.kind || f.bad.length)) Object.assign(S, { time: '', repeat: false, every: '', times: 0 });
+    if (!f.kind && f.bad.length) Object.assign(f, { kind: 'day', from: 0, to: 0 });
+    if (f.offers.length) S.offers = new Set(f.offers);
+    if (f.kind) {
+      const range = f.kind === 'day' || f.kind === 'several';
+      Object.assign(S, { kind: range ? 'range' : f.kind, when: range ? 'range' : DATES.includes(f.kind) ? f.kind : f.when, who: f.who || '', many: f.kind === 'several', repeat: false, every: '', times: 0, tithi: null });
+      S.picked = new Set(f.picked || []);
+      if (mine()?.tithi) S.tithi = tithiFrom(mine().tithi);
+      const d = DATES.includes(S.kind) || LUNAR.includes(S.when) ? null : f.from ? { from: f.from, to: f.from } : knownDates();
+      S.from = d ? d.from : f.from || 0; S.to = d ? d.to : f.to || 0;
+    }
+    if (f.time) S.time = f.time;
+    if (f.every) { S.repeat = true; S.every = f.every; S.times = f.times || 0; }
+    aside = [...f.bad.map(x => `${x}.`), f.extra ? 'Only the first date or occasion was used. Add this one, then the next.' : ''].filter(Boolean).join(' ');
+    setSentence(true); if (marked().length) follow(); render();
+    const words = $('snText').cloneNode(true); words.querySelectorAll('[hidden], label, select, input, .pk-pop').forEach(x => x.remove()); say(words.textContent.replace(/\s+/g, ' ').trim());
+    const open = PARTS.find(([p, id]) => id && !part(p).hidden && !$(id).value); (open ? $(open[1]) : $('wpAdd')).focus({ preventScroll: true });
+  };
+  return { fill, known: () => ({ days: myDays(), family }), useTithi, useDay, render: renderAll, stage: () => stage,
     next: () => { if (show('offering')) setStage(1); else { fold(false); target.offering().focus(); } }, offer: (k) => S.offers.add(k),
     showRow: (k, days) => { if (stage) setStage(0); fold(false); if (idle(k)) S.offers.add(k); if (days.length && !week().some(t => days.includes(t))) moveTo(days[0]); else if (days.length) S.day = days.find(t => t >= S.start) || days[0]; render(); const row = el.querySelector(`[data-row="${k}"]`); goTo(phone.matches ? row : el, row.querySelector('button:enabled') || $('wpNext')); } };
 })();
