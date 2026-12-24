@@ -325,3 +325,23 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 /* the cart is as white as the planner card */
 .mb-layout .mb-cart .mo-sum-card { background: var(--card-bg); }
 .mb-item-label { margin-top: 4px; } .mb-item-label + .mb-item-days { margin-top: 0; }   /* what this addition was chosen as */
+/* recurring: a switch, then one sentence to fill in */
+.wp-repeat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-height: 46px; margin: 14px 14px 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+.wp-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--ink); cursor: pointer; }
+.wp-switch input { appearance: none; -webkit-appearance: none; position: relative; flex-shrink: 0; width: 40px; height: 24px; margin: 0; border: 1px solid var(--ink-muted); border-radius: 999px; background: var(--card-bg); cursor: pointer; transition: background-color var(--t-hover) ease, border-color var(--t-hover) ease; }
+.wp-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-muted); transition: transform .2s var(--ease-out), background-color var(--t-hover) ease; }
+.wp-switch input:checked { border-color: var(--btn-primary); background: var(--btn-primary); }
+.wp-switch input:checked::after { transform: translateX(16px); background: var(--btn-primary-ink); }
+.wp-switch input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wp-every { display: flex; align-items: center; gap: 10px; font-size: var(--fs-ui); color: var(--ink); }
+.wp-every label { white-space: nowrap; }
+.wp-every .input { width: 124px; height: 46px; padding: 0; } .wp-every label:first-child + .input { width: 212px; } .wp-every .input.select::after { right: 12px; }
+@media (max-width: 768px) {
+  .wp-repeat { margin: 12px 10px 0; padding-top: 6px; }
+  .wp-every { display: grid; grid-auto-flow: column; grid-template: auto auto / minmax(0, 3fr) minmax(0, 2fr); flex: 1 0 100%; gap: 5px 10px; padding: 2px 0; } .wp-every .input, .wp-every label:first-child + .input { width: auto; }
+  .wp-every label::first-letter { text-transform: uppercase; }
+  .wp-every .input .pk-btn { padding: 0 23px 0 10px; font-size: 15px; } .wp-every .input.select::after { right: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .wp-switch input, .wp-switch input::after { transition: none; } }
+@media (max-width: 768px) { .mb-layout #wpHint { padding-top: 10px; } .mb-layout .wp-add { display: flex; width: calc(100% - 20px); margin: 12px 10px 0; } }
+@media (max-width: 430px) { .wp-every { grid: auto / minmax(0, 1fr); } }   /* one above the other when there isn't room for both */
