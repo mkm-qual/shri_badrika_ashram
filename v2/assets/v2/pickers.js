@@ -149,7 +149,7 @@
     pop.setAttribute('role', 'listbox');
     const all = () => [...el.options];
     const first = () => Math.max(0, all().findIndex(o => o.value));   // an empty first option is only the prompt: it isn't listed
-    const item = (o) => { const i = all().indexOf(o); return i < first() ? '' : `<div class="pk-opt" role="option" id="${id}-o${i}" data-i="${i}" aria-selected="${o.selected}">${o.dataset.icons ? `<span class="pk-label">${icons(o)}${text(o.textContent)}</span>` : text(o.textContent)}</div>`; };
+    const item = (o) => { const i = all().indexOf(o); return i < first() ? '' : `<div class="pk-opt" role="option" id="${id}-o${i}" data-i="${i}" aria-selected="${o.selected}">${o.dataset.icons ? `<span class="pk-label">${icons(o)}${text(o.textContent)}</span>` : text(o.textContent)}${o.dataset.note ? `<small>${text(o.dataset.note)}</small>` : ''}</div>`; };
     const move = (i) => {
       at = Math.max(first(), Math.min(i, el.options.length - 1));
       pop.querySelector('.at')?.classList.remove('at');
@@ -173,10 +173,12 @@
         e.preventDefault();
         if (!isOpen) start(); else move({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: el.options.length - 1 }[k]);
       } else if ((k === 'Enter' || (k === ' ' && !typed)) && isOpen) { e.preventDefault(); take(at); }
-      else if (k.length === 1 && k !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {   // type a name to reach it
+      else if (k.length === 1 && (k !== ' ' || typed) && !e.metaKey && !e.ctrlKey && !e.altKey) {   // type a name, or any word in it, to reach it
+        if (k === ' ') e.preventDefault();
         if (!isOpen) start();
         typed += k.toLowerCase(); clearTimeout(timer); timer = setTimeout(() => { typed = ''; }, 600);
-        const i = all().findIndex(o => o.textContent.toLowerCase().startsWith(typed)); if (i >= first()) move(i);
+        const names = all().map(o => o.textContent.toLowerCase()), starts = names.findIndex(n => n.startsWith(typed));
+        const i = starts >= first() ? starts : names.findIndex((n, j) => j >= first() && (n.includes(` ${typed}`) || n.includes(`(${typed}`))); if (i >= first()) move(i);
       }
     });
   };
