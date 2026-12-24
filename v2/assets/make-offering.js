@@ -15,8 +15,8 @@ const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const lastStart = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());   // bookable a year ahead
-// a week, month or year may start on any of those days, so it can end up to a year later
-const lastDay = new Date(today.getFullYear() + 2, today.getMonth(), today.getDate());
+// a week, month or year can end a year after that, and dates can repeat for up to five years more
+const lastDay = new Date(today.getFullYear() + 7, today.getMonth(), today.getDate());
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const longDate = (d) => d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = (d) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -344,14 +344,14 @@ const planner = (() => {
   const phone = matchMedia('(max-width: 768px)');
   // the kinds of "when": the name on the button, then for occasions the dropdown's label and prompt
   const KINDS = {
-    range: ['Date range'], week: ['Week'], month: ['Month'], year: ['Year'],
+    range: ['Date/range'], week: ['Week'], month: ['Month'], year: ['Year'],
     family: ['Family occasion', 'Which occasion', 'Choose the occasion.'],
     festival: ['Festival', 'Which festival', 'Choose the festival.'],
     lunar: ['Special days', 'Which day', 'Choose Ekadashi, Purnima or Amavasya.'],
   };
   const DATES = ['range', 'week', 'month', 'year'];
   const OCCASIONS = { family: Object.entries(FAMILY), lunar: LUNAR.map(x => [x, x]) };
-  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set() };
+  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0 };
   const el = document.createElement('section');
   el.className = 'mo-step'; el.id = 'planner'; el.setAttribute('aria-labelledby', 'wpTitle');
   const SLOT_ICON = { morning: 'sun', evening: 'moon' };
@@ -368,15 +368,22 @@ const planner = (() => {
           <div class="field" id="wpWhoField"><label for="wpWho">Whose birthday</label><div class="input select"><select id="wpWho"></select></div></div>
           <div class="field" id="wpDatesField"><label for="wpDates">Date selection</label><div class="input select"><select id="wpDates" multiple data-empty="Choose dates"></select></div></div>
           <div class="field" id="wpFromField"><label for="wpFrom" id="wpFromLabel">From</label><div class="input"><input type="date" id="wpFrom" min="${toField(+today)}" max="${toField(+lastStart)}"></div></div>
-          <div class="field" id="wpToField"><label for="wpTo">To</label><div class="input"><input type="date" id="wpTo" min="${toField(+today)}" max="${toField(+lastStart)}"></div></div>
+          <div class="field" id="wpToField"><label for="wpTo">To</label><div class="input"><input type="date" id="wpTo" data-empty="Optional" min="${toField(+today)}" max="${toField(+lastStart)}"></div></div>
           <div class="field"><label for="wpTime">Time</label><div class="input select"><select id="wpTime"><option value="">Choose time</option><option value="morning" data-icons="sun">Morning</option><option value="evening" data-icons="moon">Evening</option><option value="both" data-icons="sun moon">Both times</option></select></div></div>
           <button type="button" class="btn btn-primary wp-add" id="wpAdd"></button>
+        </div>
+        <div class="wp-repeat" id="wpRepeatBox" hidden>
+          <label class="wp-switch"><input type="checkbox" role="switch" id="wpRepeat"><span>Recurring</span></label>
+          <div class="wp-every" id="wpRepeatRow" hidden>
+            <label for="wpEvery">Every</label><div class="input select"><select id="wpEvery"></select></div>
+            <label for="wpTimes">for the next</label><div class="input select"><select id="wpTimes"></select></div>
+          </div>
         </div>
         <div id="wpHint"></div>
         </div>
       </div>
       <div class="wp-nav">
-        <button type="button" class="mo-cal-month wp-fold" id="wpFold" aria-expanded="true" aria-controls="wpGrid"><span class="visually-hidden">Calendar, </span><span id="wpTitleDates" aria-live="polite"></span><span class="wp-fold-cta">${ic('calendar', 16)}${ic('chevron-down', 14)}</span></button>
+        <button type="button" class="mo-cal-month wp-fold" id="wpFold" aria-expanded="true" aria-controls="wpGrid"><span id="wpSee">See your selection on calendar</span><span id="wpTitle7"><span class="visually-hidden">Calendar, </span><span id="wpTitleDates" aria-live="polite"></span></span><span class="wp-fold-cta">${ic('calendar', 16)}${ic('chevron-down', 14)}</span></button>
         <div class="wp-jump"><label class="visually-hidden" for="wpJump">Show another week</label><div class="input"><input type="date" id="wpJump" data-empty="Go to date" min="${toField(+today)}" max="${toField(+lastDay)}"></div></div>
         <button class="mo-cal-nav" type="button" id="wpPrev" aria-label="Previous 7 days">${ic('chevron-left')}</button>
         <button class="mo-cal-nav" type="button" id="wpNext" aria-label="Next 7 days">${ic('chevron-right')}</button>
@@ -398,6 +405,7 @@ const planner = (() => {
   // the calendar folds away under its title; anything that points into it opens it again
   const fold = (shut) => {
     $('wpFold').setAttribute('aria-expanded', !shut); $('wpGrid').hidden = shut;
+    $('wpSee').hidden = !shut; $('wpTitle7').hidden = shut;   // closed, it says what it is for; open, which week is on show
     [el.querySelector('.wp-jump'), $('wpPrev'), $('wpNext')].forEach(x => { x.hidden = shut; });
   };
   fold(true);   // closed to begin with
@@ -407,7 +415,13 @@ const planner = (() => {
     at.classList.remove('glow'); void at.offsetWidth; at.classList.add('glow');
   };
   el.addEventListener('animationend', (e) => { if (e.animationName === 'wp-breathe') e.target.classList.remove('glow'); });
-  $('wpFold').addEventListener('click', () => fold(!$('wpGrid').hidden));
+  $('wpFold').addEventListener('click', () => {
+    const shut = !$('wpGrid').hidden; fold(shut); if (shut) return;
+    // it opens on the selection: the dates chosen above, or else the first ones in the cart
+    const booked = sorted(new Set(NAMES.flatMap(daysOf)));
+    if (marked().length) follow(); else if (booked.length && !week().some(t => booked.includes(t))) moveTo(booked[0]);
+    render(); $('wpFold').focus({ preventScroll: true });
+  });
   const notes = new Map();   // day → its occasion or prayer
   let stage = 0, same = null, all = '', most = 14;   // same: null until chosen; most: how many dates are listed
   const safe = (x) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -468,9 +482,29 @@ const planner = (() => {
     return same.getDate() === d.getDate() ? +dayAfter(same, -1) : +new Date(d.getFullYear(), d.getMonth() + n + 1, 0);
   };
   const lunarDays = () => [...SPECIAL].filter(([t, kind]) => kind === S.when && t <= +lastStart).map(([t]) => t);
-  const fillDays = () => PERIOD.includes(S.kind) ? (S.from ? span(S.from, endOf(S.from)) : []) : LUNAR.includes(S.when) ? sorted(S.picked) : !S.from || (two() && !S.to) ? [] : span(S.from, two() ? S.to : S.from);
+  // a date or range can come round again every week, month or year; `most` is a placeholder limit until the Ashram sets one
+  const EVERY = { week: { fits: 7, most: 52 }, month: { fits: 28, most: 12 }, year: { fits: 365, most: 5 } };
+  const recurs = () => S.when === 'range' || !!FAMILY[S.when];   // which choices can recur
+  const rangeDays = () => S.from ? span(S.from, two() && S.to ? S.to : S.from) : [];
+  const units = () => { const n = rangeDays().length; return n ? Object.keys(EVERY).filter(u => n <= EVERY[u].fits) : []; };   // never so often that it would overlap itself
+  const repeating = () => recurs() && S.repeat && units().length > 0;
+  // "every" in the words of the date itself: Thursday of the week, 24th of the month, Year; a range gives its first and last day
+  const everyName = (u) => {
+    const d = rangeDays(), a = new Date(d[0]), b = new Date(d[d.length - 1]), one = d.length === 1;
+    const nth = (n) => `${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`, day = (x, weekday) => x.toLocaleDateString('en-IN', { weekday });
+    return u === 'week' ? (one ? `${day(a, 'long')} of the week` : `${day(a, 'short')} – ${day(b, 'short')}`) : u === 'month' ? (one ? `${nth(a.getDate())} of the month` : `${nth(a.getDate())} – ${nth(b.getDate())}`) : 'Year';
+  };
+  const later = (t, i) => {   // the same date i weeks, months or years on; the 31st falls on the last day of a shorter month
+    const d = new Date(t); if (S.every === 'week') return +dayAfter(d, 7 * i);
+    const n = d.getMonth() + i * (S.every === 'year' ? 12 : 1), end = new Date(d.getFullYear(), n + 1, 0);
+    return +new Date(end.getFullYear(), end.getMonth(), Math.min(S.every === 'year' && leapBorn() ? 29 : d.getDate(), end.getDate()));
+  };
+  // someone born on 29 February: the 28th in other years, the 29th again in leap years
+  const leapBorn = () => { const dob = S.when === 'birthday' ? acct?.profile.dob : S.when === 'dependent' ? person()?.dob : ''; return !!dob?.endsWith('-02-29') && S.from === nextBirthday(dob); };
+  const repeatDays = () => { const n = rangeDays().length; return Array.from({ length: S.times + 1 }, (_, i) => later(S.from, i)).flatMap(t => span(t, +dayAfter(new Date(t), n - 1))); };
+  const fillDays = () => recurs() ? (repeating() && S.times ? repeatDays() : rangeDays()) : PERIOD.includes(S.kind) ? (S.from ? span(S.from, endOf(S.from)) : []) : LUNAR.includes(S.when) ? sorted(S.picked) : !S.from || (two() && !S.to) ? [] : span(S.from, two() ? S.to : S.from);
   const fillSlots = (k) => { const all = OFFERINGS[k].slots, hit = all.filter(s => S.time === 'both' || s[0] === S.time); return hit.length ? hit : all; };
-  const fillList = () => !S.time ? [] : [...S.offers].flatMap(k => fillDays().filter(t => held(t, k)).flatMap(t => fillSlots(k).filter(s => !has(k, t, s[0])).map(s => [k, t, s[0]])));
+  const fillList = () => !S.time || (repeating() && !S.times) ? [] : [...S.offers].flatMap(k => fillDays().filter(t => held(t, k)).flatMap(t => fillSlots(k).filter(s => !has(k, t, s[0])).map(s => [k, t, s[0]])));
   const dayMonth = (t) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   // birthdays come from the signed-in devotee's profile and their dependants; signed out, the date is entered by hand
   const acct = window.sbaAccount?.user ? window.sbaAccount.load() : null;
@@ -516,6 +550,15 @@ const planner = (() => {
     $('wpFromField').hidden = !S.when || LUNAR.includes(S.when); $('wpToField').hidden = !two();
     $('wpFromLabel').textContent = S.when === 'range' ? 'From' : LONG.includes(S.when) ? 'First day' : PERIOD.includes(S.kind) ? 'Start date' : 'Date';
     $('wpTime').disabled = !fillDays().length;
+    const can = recurs() ? units() : [];
+    $('wpRepeatBox').hidden = !can.length; $('wpRepeat').checked = S.repeat; $('wpRepeatRow').hidden = !S.repeat;
+    if (can.length) {
+      if (!can.includes(S.every)) { S.every = FAMILY[S.when] ? 'year' : can[0]; S.times = 0; }   // a birthday or anniversary comes round once a year
+      const names = can.map(everyName).join('|');
+      if ($('wpEvery').dataset.names !== names) { $('wpEvery').dataset.names = names; $('wpEvery').innerHTML = can.map(u => `<option value="${u}">${everyName(u)}</option>`).join(''); }
+      if ($('wpTimes').dataset.unit !== S.every) { $('wpTimes').dataset.unit = S.every; $('wpTimes').innerHTML = `<option value="">Choose</option>${Array.from({ length: EVERY[S.every].most }, (_, i) => `<option value="${i + 1}">${plural(i + 1, S.every)}</option>`).join('')}`; }
+      $('wpEvery').value = S.every; $('wpTimes').value = S.times || '';
+    }
     const lunar = LUNAR.includes(S.when), dates = $('wpDates');
     $('wpDatesField').hidden = !lunar;
     if (lunar && dates.dataset.kind !== S.when) {
@@ -523,29 +566,29 @@ const planner = (() => {
       dates.innerHTML = lunarDays().map(t => `<option value="${t}">${shortDate(new Date(t))} ${new Date(t).getFullYear()}</option>`).join('');
     }
     [...dates.options].forEach(o => { o.selected = S.picked.has(+o.value); }); dates.repaint?.();
-    // the chosen days can run past the week on show: a way to the next of them, then back to the first
-    const shown = week(), some = fillDays(), later = some.some(t => !shown.includes(t)) ? some.find(t => t > shown[shown.length - 1]) || some[0] : 0;
     const list = fillList(), cost = list.reduce((n, [k]) => n + OFFERINGS[k].fee, 0), days = fillDays();
     // ready but nothing left to add: either it is all in the plan, or the offering isn't held on those days
-    const ready = S.offers.size && days.length && S.time, someHeld = [...S.offers].some(k => days.some(t => held(t, k)));
+    const ready = S.offers.size && days.length && S.time && !(repeating() && !S.times), someHeld = [...S.offers].some(k => days.some(t => held(t, k)));
     const nothing = someHeld ? `${days.length > 1 ? 'These dates are' : 'This date is'} already in your plan.` : `${andList([...S.offers].map(nameOf))} ${S.offers.size > 1 ? 'aren’t' : 'isn’t'} held on ${days.length > 1 ? 'these dates' : 'this date'}.`;
     // once added, say which of the chosen dates an offering isn't held on
     const leftOut = !someHeld ? '' : [...S.offers].map(k => [k, days.filter(t => !held(t, k))]).filter(([, d]) => d.length)
       .map(([k, d]) => ` ${nameOf(k)} isn’t available on ${d.length > 7 ? `${d.length} of them` : daysLine(d)}, so ${d.length > 1 ? 'those were' : 'that was'} left out.`).join('');
     $('wpAdd').innerHTML = list.length ? `Add ${list.length} · ${rupees(cost)}` : ready && someHeld ? `${ic('check', 15)}Added` : 'Add';
-    block($('wpAdd'), list.length ? '' : !S.offers.size ? 'Choose an offering first.' : !days.length ? (LUNAR.includes(S.when) || DATES.includes(S.kind) || S.when ? 'Choose your dates first.' : KINDS[S.kind][2]) : !S.time ? 'Choose a time first.' : `${nothing} Change the ${someHeld ? 'offering, dates or time to add more' : 'dates or the offering'}.`);
+    block($('wpAdd'), list.length ? '' : !S.offers.size ? 'Choose an offering first.' : !days.length ? (LUNAR.includes(S.when) || DATES.includes(S.kind) || S.when ? 'Choose your dates first.' : KINDS[S.kind][2]) : !S.time ? 'Choose a time first.' : repeating() && !S.times ? `Choose how many ${S.every}s it recurs for first.` : `${nothing} Change the ${someHeld ? 'offering, dates or time to add more' : 'dates or the offering'}.`);
     const proceed = stage || chosen().length ? '' : list.length ? 'Your dates aren’t in the plan yet. Choose Add first.' : 'Choose a date and time first.';
     [next, document.querySelector('.mo-pay')].forEach(b => block(b, proceed));
     const single = [...S.offers].filter(k => S.time && S.time !== 'morning' && OFFERINGS[k].slots.length === 1);
     $('wpHint').innerHTML = (FESTIVALS[S.when] && !festivalDates(S.when) ? `<div class="mb-tbc"><span class="mb-tag">Placeholder</span><p>${FESTIVALS[S.when]} dates are to be confirmed by the Ashram. Until then, enter them yourself.</p></div>` : '')
-      + `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${lunarDays().length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
+      + `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (S.when === 'range' ? 'Choose a date, or the first and last day of a range.' : two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${lunarDays().length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
         : [`<b>${LUNAR.includes(S.when) && days.length > 1 ? `${days.length} ${S.when} days chosen` : days.length === 1 ? longDate(new Date(days[0])) : `${plural(days.length, 'day')}, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`}.</b>`,
-          !S.time ? 'Now choose a time.' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing + leftOut : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].join(' ')}${later ? ` <button type="button" class="mb-link" data-goto="${later}">Show ${later > S.start ? 'next' : 'first'}: ${shortDate(new Date(later))}</button>` : ''}</p>`;
+          rangeDays().length > 7 && repeating() ? `More than a week long, so ${units().length > 1 ? 'they can recur by month or year' : 'they can recur by year'}.` : '', S.time && repeating() && !S.times ? `Now choose how many ${S.every}s it recurs for.` : '',
+          !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing + leftOut : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].join(' ')}</p>`;
   };
   const add = () => {
     const list = fillList(); if (!list.length) return;
     // each press of Add stays its own line in the cart, one for each offering it books
-    const label = safe({ range: '', week: 'One week', month: 'One month', year: 'One year' }[S.kind] ?? (LUNAR.includes(S.when) ? S.when : occasionName())), ids = {};
+    const again = repeating() ? `Recurring every ${S.every === 'year' ? 'year' : everyName(S.every)} for ${plural(S.times, S.every)}` : '';
+    const label = safe({ range: again, week: 'One week', month: 'One month', year: 'One year' }[S.kind] ?? (LUNAR.includes(S.when) ? S.when : [occasionName(), again.replace('R', 'r')].filter(Boolean).join(', '))), ids = {};
     list.forEach(([k, t, s]) => put(k, t, s, ids[k] ??= newAdd(k, label)));
     // a birthday or festival added here is already the occasion for those dates
     if (FAMILY[S.when] || FESTIVALS[S.when]) { const name = occasionName(); list.forEach(([, t]) => { if (!notes.get(t)) notes.set(t, name); }); }
@@ -583,11 +626,11 @@ const planner = (() => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.slot) { const [k, t, s] = d.slot.split('|'); put(k, +t, s, has(k, +t, s) ? '' : newAdd(k, 'Picked in the calendar', `cal-${k}`)); keep(`[data-slot="${d.slot}"]`); }
     if (d.offer) { S.offers[S.offers.has(d.offer) ? 'delete' : 'add'](d.offer); keep(`[data-offer="${d.offer}"]`); }
-    if (d.kind) { if (d.kind !== S.kind) { S.kind = d.kind; S.when = DATES.includes(d.kind) ? d.kind : ''; S.time = S.who = ''; S.from = S.to = 0; S.picked.clear(); moveTo(+today); } keep(`[data-kind="${d.kind}"]`); }
+    if (d.kind) { if (d.kind !== S.kind) { S.kind = d.kind; S.when = DATES.includes(d.kind) ? d.kind : ''; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = false; S.every = ''; S.picked.clear(); moveTo(+today); } keep(`[data-kind="${d.kind}"]`); }
     if (d.day) { S.day = +d.day; keep(`[data-day="${d.day}"]`); }
-    if (d.goto) { fold(false); moveTo(+d.goto); keep(b.closest('#wpHint') ? '#wpHint [data-goto]' : '#wpNext'); }
+    if (d.goto) { fold(false); moveTo(+d.goto); keep('#wpNext'); }
     if (b.id === 'wpClear') {   // these choices only: what has been added stays in the cart
-      S.offers.clear(); S.picked.clear(); S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = 0; moveTo(+today);
+      S.offers.clear(); S.picked.clear(); S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = false; S.every = ''; moveTo(+today);
       keep('.wp-offer'); say('Choices cleared.');
     }
     if (b.id === 'wpAdd') { add(); keep('#wpAdd'); glow(); if (phone.matches) el.querySelector('.wp-nav').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: $('wpGrid').hidden ? 'nearest' : 'start' }); }
@@ -599,6 +642,9 @@ const planner = (() => {
     if (id === 'wpWhen') { S.when = e.target.value; S.who = ''; S.picked.clear(); }
     if (id === 'wpWhen' || id === 'wpWho') { const d = knownDates(); S.from = d ? d.from : 0; S.to = d ? d.to : 0; }
     if (id === 'wpTime') S.time = e.target.value;
+    if (id === 'wpRepeat') S.repeat = e.target.checked;
+    if (id === 'wpEvery') { S.every = e.target.value; S.times = Math.min(S.times, EVERY[S.every].most); }
+    if (id === 'wpTimes') S.times = Number(e.target.value);
     if (id === 'wpFrom') { S.from = fromField(e.target.value); if (S.to && S.to < S.from) S.to = 0; }
     if (id === 'wpTo') S.to = fromField(e.target.value);
     if (['wpWhen', 'wpWho', 'wpFrom', 'wpTo'].includes(id)) follow();
@@ -614,10 +660,13 @@ const planner = (() => {
     // a dependant's birthday: on to whose it is
     if (id === 'wpWhen' && !$('wpWhoField').hidden) { $('wpWho').focus({ preventScroll: true }); document.activeElement.click(); }
     // the dates are set: on to the time
-    if (['wpWhen', 'wpWho', 'wpFrom', 'wpTo'].includes(id) && !S.time && fillDays().length) { $('wpTime').focus({ preventScroll: true }); document.activeElement.click(); }
+    if (['wpWhen', 'wpWho', 'wpFrom', 'wpTo'].includes(id) && !(S.when === 'range' && id === 'wpFrom') && !S.time && fillDays().length) { $('wpTime').focus({ preventScroll: true }); document.activeElement.click(); }
   });
   el.addEventListener('picked', () => { if (S.picked.size && !S.time) { $('wpTime').focus({ preventScroll: true }); document.activeElement.click(); } });
-  phone.addEventListener('change', () => render());
+  // on phones Add comes last, under the repeat choices; on wide screens it ends the row of fields
+  const placeAdd = () => { phone.matches ? $('wpHint').before($('wpAdd')) : el.querySelector('.wp-when .wp-row').append($('wpAdd')); };
+  placeAdd();
+  phone.addEventListener('change', () => { placeAdd(); render(); });
   return { render: renderAll, stage: () => stage,
     next: () => { if (show('offering')) setStage(1); else { fold(false); target.offering().focus(); } }, offer: (k) => S.offers.add(k),
     showRow: (k, days) => { if (stage) setStage(0); fold(false); if (idle(k)) S.offers.add(k); if (days.length && !week().some(t => days.includes(t))) moveTo(days[0]); else if (days.length) S.day = days.find(t => t >= S.start) || days[0]; render(); const row = el.querySelector(`[data-row="${k}"]`); goTo(phone.matches ? row : el, row.querySelector('button:enabled') || $('wpNext')); } };
