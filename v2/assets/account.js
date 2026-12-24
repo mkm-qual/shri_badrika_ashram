@@ -2,7 +2,7 @@
 // preview: the signed-in name lives for the visit (sessionStorage 'sba-user'), and edits to the profile
 // and dependants are kept in this browser only (localStorage), starting from sample details.
 const $ = (id) => document.getElementById(id);
-const page = document.body.dataset.account;            // profile | dependants | bookings
+const page = document.body.dataset.account;            // profile | dependants | days | bookings
 
 let userName = null;
 try { userName = sessionStorage.getItem('sba-user'); } catch (e) {}
@@ -281,6 +281,60 @@ if (page === 'dependants' && userName) {
     save(data); render();
     flash(status, editing ? `${v.name}’s details were updated.` : `${v.name} was added to your dependants.`);
     closeForm();
+  });
+  render();
+}
+
+// ===================== My special days =====================
+// Saved from Make an offering. Each comes round once a year, on its date or on its tithi
+if (page === 'days' && userName) {
+  const list = $('dayList'), status = $('dayStatus');
+  let renaming = null;
+  const local = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const nextOf = (x) => {
+    if (x.tithi) return x.dates.map(local).find(d => d >= today);
+    const d = local(x.date), on = (y) => new Date(y, d.getMonth(), Math.min(d.getDate(), new Date(y, d.getMonth() + 1, 0).getDate())), y = today.getFullYear();
+    return on(y) >= today ? on(y) : on(y + 1);
+  };
+  const when = (x) => { const d = nextOf(x); return d ? `Next on ${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : ''; };
+  const kind = (x) => x.tithi ? x.tithi.name : `Every ${local(x.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`;
+  const icon = (n) => `<span class="ic" style="--i:url('icons/${n}.svg');--s:18px" aria-hidden="true"></span>`;
+  const render = () => {
+    const days = [...data.specialDays].sort((a, b) => (nextOf(a) || Infinity) - (nextOf(b) || Infinity));
+    $('dayCount').textContent = days.length;
+    list.innerHTML = days.length ? days.map(x => `<li class="dep-item">
+        <span class="dep-initial" aria-hidden="true">${icon(x.tithi ? 'moon' : 'calendar')}</span>
+        ${renaming === x.id ? `<form class="day-rename" data-id="${x.id}" novalidate><div class="field"><label for="dayName">Name</label><div class="input"><input id="dayName" maxlength="60" autocomplete="off" value="${esc(x.name)}" aria-describedby="dayName-error"></div><p class="field-error" id="dayName-error" hidden></p></div>
+          <div class="acct-save"><button class="btn btn-primary" type="submit"><span>Save</span></button><button class="btn" type="button" data-cancel><span>Cancel</span></button></div></form>`
+        : `<div class="dep-copy"><strong>${esc(x.name)}</strong><span>${esc(kind(x))}</span><span>${when(x)}</span></div>
+        <div class="dep-actions">
+          <a class="link-btn" href="make-offering.html?day=${encodeURIComponent(x.id)}">Offer<span class="visually-hidden"> on ${esc(x.name)}</span></a>
+          <button type="button" class="link-btn" data-rename="${x.id}">Rename<span class="visually-hidden"> ${esc(x.name)}</span></button>
+          <button type="button" class="link-btn danger" data-remove="${x.id}">Remove<span class="visually-hidden"> ${esc(x.name)}</span></button>
+        </div>`}
+      </li>`).join('') : '<li class="dep-empty">No special days yet. Add a date on <a href="make-offering.html">Make an offering</a> and you can save it here.</li>';
+  };
+  const focus = (sel) => (list.querySelector(sel) || document.querySelector('.acct-card-head .btn')).focus();
+  const stop = (id) => { renaming = null; render(); focus(`[data-rename="${id}"]`); };
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('cancel' in b.dataset) stop(renaming);
+    if (b.dataset.rename) { renaming = b.dataset.rename; render(); $('dayName').focus(); $('dayName').select(); }
+    if (b.dataset.remove) {
+      const x = data.specialDays.find(d => d.id === b.dataset.remove);
+      if (!confirm(`Remove ${x.name} from your special days?`)) return;
+      data.specialDays = data.specialDays.filter(d => d !== x); save(data); render();
+      flash(status, `${x.name} was removed.`); focus('[data-remove]');
+    }
+  });
+  list.addEventListener('keydown', (e) => { if (e.key === 'Escape' && renaming) stop(renaming); });
+  list.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('dayName').value.trim(), id = renaming;
+    if (!name) { const er = $('dayName-error'); er.textContent = 'Please enter a name.'; er.hidden = false; $('dayName').setAttribute('aria-invalid', true); $('dayName').closest('.field').classList.add('invalid'); $('dayName').focus(); return; }
+    data.specialDays = data.specialDays.map(d => d.id === id ? { ...d, name } : d); save(data); stop(id);
+    flash(status, `Saved as ${name}.`);
   });
   render();
 }

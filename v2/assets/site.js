@@ -177,10 +177,17 @@ window.sbaAccount = (() => {
       { id: 'd1', name: 'Sunita Sharma', relation: 'Spouse', dob: '1987-03-02', gender: 'Female' },
       { id: 'd2', name: 'Aarav Sharma', relation: 'Son', dob: '2013-08-21', gender: 'Male' },
     ],
+    specialDays: [],   // { id, name, date, tithi: { n, sign, name } or null, dates: a tithi's date in each coming year }
   };
   const load = () => { try { return { ...SAMPLE, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return SAMPLE; } };
   const save = (data) => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
-  return { user, SAMPLE, load, save };
+  // My special days: in the account when signed in. Signed out they wait in this browser, and join the account at the next sign-in
+  const GUEST = 'sba-guest-days';
+  const guest = () => { try { return JSON.parse(localStorage.getItem(GUEST) || '[]'); } catch (e) { return []; } };
+  const days = () => user ? load().specialDays : guest();
+  const saveDays = (list) => { if (user) save({ ...load(), specialDays: list }); else try { localStorage.setItem(GUEST, JSON.stringify(list)); } catch (e) {} };
+  if (user && guest().length) { saveDays([...days(), ...guest()]); try { localStorage.removeItem(GUEST); } catch (e) {} }
+  return { user, SAMPLE, load, save, days, saveDays };
 })();
 
 // Signed in: the sign-in circle shows the first letter of the visitor's name and opens the account menu
@@ -204,7 +211,7 @@ window.sbaAccount = (() => {
     wrap.innerHTML = `<button type="button" class="pill-user signed-in" aria-haspopup="true" aria-expanded="false" aria-label="Your account: ${name.replace(/"/g, '')}" title="${name.replace(/"/g, '')}"><span class="pill-initial" aria-hidden="true">${initial}</span></button>
       <div class="dropdown acct-drop">
         <p class="acct-drop-who"><strong></strong><span>Signed in</span></p>
-        ${item('my-bookings.html', 'My bookings')}${item('dependants.html', 'Dependants')}${item('profile.html', 'Profile settings')}
+        ${item('my-bookings.html', 'My bookings')}${item('dependants.html', 'Dependants')}${item('my-special-days.html', 'My special days')}${item('profile.html', 'Profile settings')}
         <a href="donate.html?signed-in#my-recurring" data-crumb-label="My donations">My donations</a>
         <button type="button" class="acct-drop-out" data-signout>Sign out</button>
       </div>`;
