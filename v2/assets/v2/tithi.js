@@ -72,16 +72,17 @@ const tithiDays = ({ n, sign }, from, until) => {
     showNext();
   };
   box.addEventListener('change', (e) => { if (e.target.name === 'tithi') { picked = Number(e.target.value); showNext(); } else draw(); });
-  opener.addEventListener('click', () => { document.documentElement.classList.add('doc-open'); if (!found.length) draw(); box.showModal(); if (!full()) fields.find(f => !f.value).focus(); });
-  let used = false;
+  opener.addEventListener('click', () => { document.documentElement.classList.add('doc-open'); [...fields, $t('tiTime')].forEach(f => { f.value = ''; }); draw(); box.showModal(); fields[0].focus(); });   // always opens empty
+  let used = null;   // the tithi to hand over once the pop-up has closed
   box.querySelector('.doc-close').addEventListener('click', () => box.close());
   let down = null; box.addEventListener('pointerdown', (e) => { down = e.target; });
   box.addEventListener('click', (e) => { if (e.target === box && down === box) box.close(); });   // on the backdrop
   box.addEventListener('close', () => {
     document.documentElement.classList.remove('doc-open');
-    if (used) { used = false; planner.useTithi({ n: found[picked].n, sign: found[picked].sign, name: found[picked].name, dates: next }); } else opener.focus();
+    if (used) planner.useTithi(used); else opener.focus();
+    used = null;
   });
-  use.addEventListener('click', () => { used = true; box.close(); });
+  use.addEventListener('click', () => { const { n, sign, name } = found[picked]; used = { n, sign, name, dates: next }; box.close(); });
 })();
 
 // arriving from My special days: its days are worked out here, so it is chosen once this file has loaded

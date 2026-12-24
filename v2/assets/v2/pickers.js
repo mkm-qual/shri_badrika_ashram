@@ -15,7 +15,7 @@
   let count = 0, open = null;   // one pop-up at a time
 
   const place = ({ btn, pop, box }) => {
-    const r = box.getBoundingClientRect(), gap = 6, edge = 8;
+    const r = (box.closest('.sn') ? btn : box).getBoundingClientRect(), gap = 6, edge = 8;
     if (pop.classList.contains('pk-list')) pop.style.minWidth = `${r.width}px`;
     const w = pop.offsetWidth, h = pop.offsetHeight, below = innerHeight - r.bottom - gap - edge, above = r.top - gap - edge;
     pop.style.left = `${Math.max(edge, Math.min(r.left, document.documentElement.clientWidth - w - edge))}px`;
@@ -57,7 +57,9 @@
     const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
     const paint = () => {
       const d = isDate && parse(native.get.call(el)), shown = isDate ? (d ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}` : el.dataset.empty || 'Choose date') : el.multiple ? (el.selectedOptions.length ? `${el.selectedOptions.length} ${el.selectedOptions.length > 1 ? 'dates' : 'date'}` : el.dataset.empty || 'Choose') : el.selectedOptions[0]?.textContent || '';
-      btn.firstElementChild.innerHTML = (isDate || el.multiple ? '' : icons(el.selectedOptions[0])) + text(shown);
+      // inside a sentence (.sn) it reads as words: data-say in place of the choice's own name, data-ask while nothing is chosen
+      const said = el.closest('.sn') && (!native.get.call(el) ? el.dataset.ask : d ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : el.dataset.say || shown);
+      btn.firstElementChild.innerHTML = said ? text(said) : (isDate || el.multiple ? '' : icons(el.selectedOptions[0])) + text(shown);
       btn.classList.toggle('empty', !native.get.call(el));
     };
     Object.defineProperty(el, 'value', { configurable: true, get: () => native.get.call(el), set: (v) => { native.set.call(el, v); paint(); } });
@@ -147,6 +149,7 @@
     btn.setAttribute('role', 'combobox'); btn.setAttribute('aria-haspopup', 'listbox');
     if (pop.getAttribute('aria-labelledby')) btn.setAttribute('aria-labelledby', pop.getAttribute('aria-labelledby'));   // the choice itself is read as the value
     pop.setAttribute('role', 'listbox');
+    pop.classList.toggle('pk-cols', 'columns' in el.dataset);   // its groups side by side
     const all = () => [...el.options];
     const first = () => Math.max(0, all().findIndex(o => o.value));   // an empty first option is only the prompt: it isn't listed
     const item = (o) => { const i = all().indexOf(o); return i < first() ? '' : `<div class="pk-opt" role="option" id="${id}-o${i}" data-i="${i}" aria-selected="${o.selected}">${o.dataset.icons ? `<span class="pk-label">${icons(o)}${text(o.textContent)}</span>` : text(o.textContent)}${o.dataset.note ? `<small>${text(o.dataset.note)}</small>` : ''}</div>`; };
