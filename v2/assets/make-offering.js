@@ -62,6 +62,25 @@ for (let d = new Date(today); d <= lastDay; d = dayAfter(d)) {
     : (kept(d, 11, atSunrise) || kept(d, 26, atSunrise)) ? 'Ekadashi' : '';
   if (kind) SPECIAL.set(+new Date(d.getFullYear(), d.getMonth(), d.getDate()), kind);
 }
+// which lunar month a special day belongs to: named by the sign the sun is in when the month's new moon falls, so a
+// leap month (two new moons in one sign) shares its name with the one after it and is passed over when repeating
+const sunSign = (ms) => { const T = (ms / 86400000 + 2440587.5 - 2451545) / 36525, M = norm(357.52911 + 35999.05029 * T); return Math.floor(norm(280.46646 + 36000.76983 * T + 1.914602 * sin(M) + 0.019993 * sin(2 * M) - 23.85 - 1.397 * T) / 30); };
+const newMoon = (ms, turn) => { let t = ms + turn * 86400000 * 29.530588; for (let i = 0; i < 5; i++) t -= ((elongation(t) + 180) % 360 - 180) / 12.19 * 86400000; return t; };
+const lunarMonth = (day) => {
+  const d = new Date(day), ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 0, 45) - (SPECIAL.get(day) === 'Amavasya' ? 3 * 86400000 : 0);
+  const from = ms - elongation(ms) / 12.19 * 86400000, a = newMoon(from, 0), b = newMoon(a, 1);
+  return { name: sunSign(a), leap: sunSign(a) === sunSign(b) };
+};
+const waxing = (day) => tithiAt(new Date(day), 0, 45) <= 15;
+// the same special day `i` years on, or 0 past the last day worked out
+const againCache = new Map();
+const specialAgain = (day, i) => {
+  const key = `${day}|${i}`; if (againCache.has(key)) return againCache.get(key);
+  const kind = SPECIAL.get(day), { name } = lunarMonth(day), d = new Date(day), aim = +new Date(d.getFullYear() + i, d.getMonth(), d.getDate());
+  const t = [...SPECIAL].filter(([t, k]) => k === kind && Math.abs(t - aim) < 45 * 86400000 && (k !== 'Ekadashi' || waxing(t) === waxing(day)))
+    .map(([t]) => t).find(t => { const m = lunarMonth(t); return m.name === name && !m.leap; }) || 0;
+  againCache.set(key, t); return t;
+};
 const specialOf = (date) => SPECIAL.get(+date);
 // which special days each offering is performed on. Abhishekam follows the Ashram's practice (every Ekadashi,
 // Purnima and Amavasya); Sringar's days are a placeholder until the Ashram confirms them.
@@ -134,71 +153,72 @@ const fromField = (v) => { const [y, m, d] = v.split('-').map(Number); const t =
 
 // ----- Occasions -----
 const FAMILY = { birthday: 'Your birthday', dependent: 'Dependant’s birthday', anniversary: 'Marriage anniversary' };
-// Hindu festivals: the name, then the first (and last) day of each year's date. Dates are for India, from Drik Panchang's
-// 2027 calendar, checked against the lunar day worked out above. The Ashram should confirm them; Lohri is the one that
-// published calendars disagree on (13 or 14 January). Add each new year as another [first, last]; once a festival's
-// date has passed and the next isn't here yet, the devotee enters it.
+// Hindu festivals: the name, then the first (and last) day of each year's date, 2027 to 2031. Dates are for India, from
+// Drik Panchang (where traditions differ, the Smarta date). Lohri is taken as the day before Makar Sankranti and Diwali Padwa
+// as the day of Govardhan Puja. The Ashram should confirm them. Add each new year as another [first, last]: a festival can
+// recur for as many years as are listed, and once the last one has passed the devotee enters the date.
 const FESTIVAL_LIST = {
-  lohri: ['Lohri', ['2027-01-14']],
-  sankranti: ['Makar Sankranti', ['2027-01-15']],
-  pongal: ['Pongal', ['2027-01-15']],
-  vasant: ['Vasant Panchami', ['2027-02-11']],
-  ratha: ['Ratha Saptami', ['2027-02-13']],
-  shivaratri: ['Maha Shivaratri', ['2027-03-06']],
-  holika: ['Holika Dahan', ['2027-03-21']],
-  holi: ['Holi', ['2027-03-22']],
-  chaitra: ['Chaitra Navratri', ['2027-04-07', '2027-04-15']],
-  padwa: ['Gudi Padwa', ['2027-04-07']],
-  ugadi: ['Ugadi', ['2027-04-07']],
-  baisakhi: ['Baisakhi', ['2027-04-14']],
-  puthandu: ['Puthandu (Tamil New Year)', ['2027-04-14']],
-  vishu: ['Vishu', ['2027-04-15']],
-  ramanavami: ['Rama Navami', ['2027-04-15']],
-  hanuman: ['Hanuman Jayanti', ['2027-04-20']],
-  parashurama: ['Parashurama Jayanti', ['2027-05-08']],
-  akshaya: ['Akshaya Tritiya', ['2027-05-09']],
-  narasimha: ['Narasimha Jayanti', ['2027-05-18']],
-  buddha: ['Buddha Purnima', ['2027-05-20']],
-  vatsavitri: ['Vat Savitri', ['2027-06-04']],
-  ganga: ['Ganga Dussehra', ['2027-06-13']],
-  nirjala: ['Nirjala Ekadashi', ['2027-06-14']],
-  rathyatra: ['Jagannath Rath Yatra', ['2027-07-05']],
-  devshayani: ['Devshayani Ekadashi', ['2027-07-14']],
-  guru: ['Guru Purnima', ['2027-07-18']],
-  hariyali: ['Hariyali Teej', ['2027-08-04']],
-  nag: ['Nag Panchami', ['2027-08-06']],
-  varalakshmi: ['Varalakshmi Vratam', ['2027-08-13']],
-  raksha: ['Raksha Bandhan', ['2027-08-17']],
-  janmashtami: ['Krishna Janmashtami', ['2027-08-25']],
-  hartalika: ['Hartalika Teej', ['2027-09-03']],
-  ganesh: ['Ganesh Chaturthi', ['2027-09-04']],
-  radha: ['Radha Ashtami', ['2027-09-08']],
-  vamana: ['Vamana Jayanti', ['2027-09-11']],
-  onam: ['Onam', ['2027-09-12']],
-  anant: ['Anant Chaturdashi', ['2027-09-14']],
-  navratri: ['Sharad Navratri', ['2027-09-30', '2027-10-08']],
-  ashtami: ['Durga Ashtami', ['2027-10-07']],
-  navami: ['Maha Navami', ['2027-10-08']],
-  dussehra: ['Dussehra', ['2027-10-09']],
-  sharad: ['Sharad Purnima', ['2027-10-14']],
-  karwa: ['Karwa Chauth', ['2027-10-18']],
-  dhanteras: ['Dhanteras', ['2027-10-27']],
-  narak: ['Narak Chaturdashi', ['2027-10-28']],
-  diwali: ['Diwali', ['2027-10-29']],
-  govardhan: ['Govardhan Puja', ['2027-10-30']],
-  diwalipadwa: ['Diwali Padwa', ['2027-10-30']],
-  bhaidooj: ['Bhai Dooj', ['2027-10-31']],
-  chhath: ['Chhath Puja', ['2027-11-04']],
-  devuthani: ['Dev Uthani Ekadashi', ['2027-11-10']],
-  tulsi: ['Tulsi Vivah', ['2027-11-11']],
-  kartik: ['Kartik Purnima', ['2027-11-14']],
-  vivah: ['Vivah Panchami', ['2027-12-03']],
-  gita: ['Gita Jayanti', ['2027-12-09']],
-  dattatreya: ['Dattatreya Jayanti', ['2027-12-13']],
+  lohri: ['Lohri', ['2027-01-14'], ['2028-01-14'], ['2029-01-13'], ['2030-01-13'], ['2031-01-14']],
+  sankranti: ['Makar Sankranti', ['2027-01-15'], ['2028-01-15'], ['2029-01-14'], ['2030-01-14'], ['2031-01-15']],
+  pongal: ['Pongal', ['2027-01-15'], ['2028-01-15'], ['2029-01-14'], ['2030-01-14'], ['2031-01-15']],
+  vasant: ['Vasant Panchami', ['2027-02-11'], ['2028-01-31'], ['2029-01-19'], ['2030-02-07'], ['2031-01-27']],
+  ratha: ['Ratha Saptami', ['2027-02-13'], ['2028-02-03'], ['2029-01-22'], ['2030-02-09'], ['2031-01-29']],
+  shivaratri: ['Maha Shivaratri', ['2027-03-06'], ['2028-02-23'], ['2029-02-11'], ['2030-03-02'], ['2031-02-20']],
+  holika: ['Holika Dahan', ['2027-03-21'], ['2028-03-10'], ['2029-02-28'], ['2030-03-19'], ['2031-03-08']],
+  holi: ['Holi', ['2027-03-22'], ['2028-03-11'], ['2029-03-01'], ['2030-03-20'], ['2031-03-09']],
+  chaitra: ['Chaitra Navratri', ['2027-04-07', '2027-04-15'], ['2028-03-27', '2028-04-03'], ['2029-04-14', '2029-04-23'], ['2030-04-03', '2030-04-12'], ['2031-03-24', '2031-04-01']],
+  padwa: ['Gudi Padwa', ['2027-04-07'], ['2028-03-27'], ['2029-04-14'], ['2030-04-03'], ['2031-03-24']],
+  ugadi: ['Ugadi', ['2027-04-07'], ['2028-03-27'], ['2029-04-14'], ['2030-04-03'], ['2031-03-24']],
+  baisakhi: ['Baisakhi', ['2027-04-14'], ['2028-04-13'], ['2029-04-14'], ['2030-04-14'], ['2031-04-14']],
+  puthandu: ['Puthandu (Tamil New Year)', ['2027-04-14'], ['2028-04-13'], ['2029-04-14'], ['2030-04-14'], ['2031-04-14']],
+  vishu: ['Vishu', ['2027-04-15'], ['2028-04-14'], ['2029-04-14'], ['2030-04-15'], ['2031-04-15']],
+  ramanavami: ['Rama Navami', ['2027-04-15'], ['2028-04-03'], ['2029-04-23'], ['2030-04-12'], ['2031-04-01']],
+  hanuman: ['Hanuman Jayanti', ['2027-04-20'], ['2028-04-09'], ['2029-04-28'], ['2030-04-18'], ['2031-04-07']],
+  parashurama: ['Parashurama Jayanti', ['2027-05-08'], ['2028-04-27'], ['2029-05-16'], ['2030-05-05'], ['2031-04-24']],
+  akshaya: ['Akshaya Tritiya', ['2027-05-09'], ['2028-04-27'], ['2029-05-16'], ['2030-05-05'], ['2031-04-24']],
+  narasimha: ['Narasimha Jayanti', ['2027-05-18'], ['2028-05-07'], ['2029-05-26'], ['2030-05-16'], ['2031-05-05']],
+  buddha: ['Buddha Purnima', ['2027-05-20'], ['2028-05-08'], ['2029-05-27'], ['2030-05-17'], ['2031-05-07']],
+  vatsavitri: ['Vat Savitri', ['2027-06-04'], ['2028-05-24'], ['2029-06-11'], ['2030-05-31'], ['2031-05-20']],
+  ganga: ['Ganga Dussehra', ['2027-06-13'], ['2028-06-02'], ['2029-06-21'], ['2030-06-11'], ['2031-05-31']],
+  nirjala: ['Nirjala Ekadashi', ['2027-06-14'], ['2028-06-03'], ['2029-06-22'], ['2030-06-12'], ['2031-06-01']],
+  rathyatra: ['Jagannath Rath Yatra', ['2027-07-05'], ['2028-06-24'], ['2029-07-13'], ['2030-07-02'], ['2031-06-22']],
+  devshayani: ['Devshayani Ekadashi', ['2027-07-14'], ['2028-07-02'], ['2029-07-21'], ['2030-07-11'], ['2031-07-01']],
+  guru: ['Guru Purnima', ['2027-07-18'], ['2028-07-06'], ['2029-07-25'], ['2030-07-15'], ['2031-07-04']],
+  hariyali: ['Hariyali Teej', ['2027-08-04'], ['2028-07-24'], ['2029-08-12'], ['2030-08-02'], ['2031-07-22']],
+  nag: ['Nag Panchami', ['2027-08-06'], ['2028-07-26'], ['2029-08-14'], ['2030-08-04'], ['2031-07-24']],
+  varalakshmi: ['Varalakshmi Vratam', ['2027-08-13'], ['2028-08-04'], ['2029-08-24'], ['2030-08-09'], ['2031-08-01']],
+  raksha: ['Raksha Bandhan', ['2027-08-17'], ['2028-08-05'], ['2029-08-23'], ['2030-08-13'], ['2031-08-02']],
+  janmashtami: ['Krishna Janmashtami', ['2027-08-25'], ['2028-08-13'], ['2029-09-01'], ['2030-08-21'], ['2031-08-09']],
+  hartalika: ['Hartalika Teej', ['2027-09-03'], ['2028-08-22'], ['2029-09-11'], ['2030-08-31'], ['2031-09-19']],
+  ganesh: ['Ganesh Chaturthi', ['2027-09-04'], ['2028-08-23'], ['2029-09-11'], ['2030-09-01'], ['2031-09-20']],
+  radha: ['Radha Ashtami', ['2027-09-08'], ['2028-08-27'], ['2029-09-15'], ['2030-09-05'], ['2031-09-24']],
+  vamana: ['Vamana Jayanti', ['2027-09-12'], ['2028-08-31'], ['2029-09-19'], ['2030-09-08'], ['2031-09-27']],
+  onam: ['Onam', ['2027-09-12'], ['2028-09-01'], ['2029-08-22'], ['2030-09-09'], ['2031-08-30']],
+  anant: ['Anant Chaturdashi', ['2027-09-14'], ['2028-09-02'], ['2029-09-21'], ['2030-09-10'], ['2031-09-29']],
+  navratri: ['Sharad Navratri', ['2027-09-30', '2027-10-08'], ['2028-09-19', '2028-09-26'], ['2029-10-08', '2029-10-15'], ['2030-09-28', '2030-10-05'], ['2031-10-17', '2031-10-24']],
+  ashtami: ['Durga Ashtami', ['2027-10-07'], ['2028-09-26'], ['2029-10-14'], ['2030-10-04'], ['2031-10-23']],
+  navami: ['Maha Navami', ['2027-10-08'], ['2028-09-26'], ['2029-10-15'], ['2030-10-05'], ['2031-10-24']],
+  dussehra: ['Dussehra', ['2027-10-09'], ['2028-09-27'], ['2029-10-16'], ['2030-10-06'], ['2031-10-25']],
+  sharad: ['Sharad Purnima', ['2027-10-14'], ['2028-10-02'], ['2029-10-21'], ['2030-10-10'], ['2031-10-29']],
+  karwa: ['Karwa Chauth', ['2027-10-18'], ['2028-10-07'], ['2029-10-26'], ['2030-10-15'], ['2031-11-02']],
+  dhanteras: ['Dhanteras', ['2027-10-27'], ['2028-10-15'], ['2029-11-04'], ['2030-10-24'], ['2031-11-12']],
+  narak: ['Narak Chaturdashi', ['2027-10-28'], ['2028-10-17'], ['2029-11-05'], ['2030-10-26'], ['2031-11-13']],
+  diwali: ['Diwali', ['2027-10-29'], ['2028-10-17'], ['2029-11-05'], ['2030-10-26'], ['2031-11-14']],
+  govardhan: ['Govardhan Puja', ['2027-10-30'], ['2028-10-18'], ['2029-11-06'], ['2030-10-27'], ['2031-11-15']],
+  diwalipadwa: ['Diwali Padwa', ['2027-10-30'], ['2028-10-18'], ['2029-11-06'], ['2030-10-27'], ['2031-11-15']],
+  bhaidooj: ['Bhai Dooj', ['2027-10-31'], ['2028-10-19'], ['2029-11-07'], ['2030-10-28'], ['2031-11-16']],
+  chhath: ['Chhath Puja', ['2027-11-04'], ['2028-10-23'], ['2029-11-11'], ['2030-11-01'], ['2031-11-20']],
+  devuthani: ['Dev Uthani Ekadashi', ['2027-11-10'], ['2028-10-28'], ['2029-11-16'], ['2030-11-05'], ['2031-11-24']],
+  tulsi: ['Tulsi Vivah', ['2027-11-11'], ['2028-10-29'], ['2029-11-17'], ['2030-11-06'], ['2031-11-25']],
+  kartik: ['Kartik Purnima', ['2027-11-14'], ['2028-11-02'], ['2029-11-21'], ['2030-11-10'], ['2031-11-28']],
+  vivah: ['Vivah Panchami', ['2027-12-03'], ['2028-11-21'], ['2029-12-10'], ['2030-11-29'], ['2031-12-18']],
+  gita: ['Gita Jayanti', ['2027-12-09'], ['2028-11-27'], ['2029-12-16'], ['2030-12-05'], ['2031-12-24']],
+  dattatreya: ['Dattatreya Jayanti', ['2027-12-13'], ['2028-12-01'], ['2029-12-20'], ['2030-12-09'], ['2031-12-28']],
 };
 const FESTIVALS = Object.fromEntries(Object.entries(FESTIVAL_LIST).map(([k, [name]]) => [k, name]));
 const LONG = Object.keys(FESTIVAL_LIST).filter(k => FESTIVAL_LIST[k].slice(1).some(d => d.length > 1));   // these run over several days
-const festivalDates = (k) => (FESTIVAL_LIST[k] || []).slice(1).map(([a, b = a]) => ({ from: fromField(a), to: fromField(b) })).find(d => d.from >= +today && d.to <= +lastStart);
+const festivalYears = (k) => (FESTIVAL_LIST[k] || []).slice(1).map(([a, b = a]) => ({ from: fromField(a), to: fromField(b) })).filter(d => d.from >= +today);   // still to come
+const festivalDates = (k) => festivalYears(k).find(d => d.to <= +lastStart);
 // the list in the order they come, under the month each falls in
 const festivalOptions = () => {
   const groups = new Map(), add = (label, html) => groups.set(label, (groups.get(label) || '') + html), day = (t) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
@@ -347,11 +367,12 @@ const planner = (() => {
     range: ['Date/range'], week: ['Week'], month: ['Month'], year: ['Year'],
     family: ['Family occasion', 'Which occasion', 'Choose the occasion.'],
     festival: ['Festival', 'Which festival', 'Choose the festival.'],
-    lunar: ['Special days', 'Which day', 'Choose Ekadashi, Purnima or Amavasya.'],
+    lunar: ['Special days', 'Which day', 'Choose the day.'],
   };
   const DATES = ['range', 'week', 'month', 'year'];
   const OCCASIONS = { family: Object.entries(FAMILY), lunar: LUNAR.map(x => [x, x]) };
-  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0 };
+  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0, tithi: null };
+  let saved = '';   // the name a day was just saved under, said once beside Add
   const el = document.createElement('section');
   el.className = 'mo-step'; el.id = 'planner'; el.setAttribute('aria-labelledby', 'wpTitle');
   const SLOT_ICON = { morning: 'sun', evening: 'moon' };
@@ -375,8 +396,8 @@ const planner = (() => {
         <div class="wp-repeat" id="wpRepeatBox" hidden>
           <label class="wp-switch"><input type="checkbox" role="switch" id="wpRepeat"><span>Recurring</span></label>
           <div class="wp-every" id="wpRepeatRow" hidden>
-            <label for="wpEvery">Every</label><div class="input select"><select id="wpEvery"></select></div>
-            <label for="wpTimes">for the next</label><div class="input select"><select id="wpTimes"></select></div>
+            <label for="wpEvery" id="wpEveryLabel">Every</label><div class="input select"><select id="wpEvery"></select></div>
+            <label for="wpTimes" id="wpTimesLabel">for the next</label><div class="input select"><select id="wpTimes"></select></div>
           </div>
         </div>
         <div id="wpHint"></div>
@@ -484,10 +505,24 @@ const planner = (() => {
   const lunarDays = () => [...SPECIAL].filter(([t, kind]) => kind === S.when && t <= +lastStart).map(([t]) => t);
   // a date or range can come round again every week, month or year; `most` is a placeholder limit until the Ashram sets one
   const EVERY = { week: { fits: 7, most: 52 }, month: { fits: 28, most: 12 }, year: { fits: 365, most: 5 } };
-  const recurs = () => S.when === 'range' || !!FAMILY[S.when];   // which choices can recur
-  const rangeDays = () => S.from ? span(S.from, two() && S.to ? S.to : S.from) : [];
-  const units = () => { const n = rangeDays().length; return n ? Object.keys(EVERY).filter(u => n <= EVERY[u].fits) : []; };   // never so often that it would overlap itself
-  const repeating = () => recurs() && S.repeat && units().length > 0;
+  // what is chosen, before any repeats
+  const rangeDays = () => LUNAR.includes(S.when) ? sorted(S.picked) : !S.from || (LONG.includes(S.when) && !S.to) ? [] : span(S.from, two() && S.to ? S.to : S.from);
+  // festivals and special days move with the moon, or the sun, so they recur by the year, on that year's own dates
+  // the devotee's own saved days, listed as Personal under Special days: 'my-' and the day's id
+  const account = window.sbaAccount, myDays = () => account?.days() || [];
+  const mine = () => S.when.startsWith('my-') ? myDays().find(d => `my-${d.id}` === S.when) : null;
+  const tithiFrom = (t) => ({ ...t, dates: tithiDays(t, +today, lastDay) });
+  const nextMine = (d) => d.tithi ? tithiFrom(d.tithi).dates[0] : nextBirthday(d.date);
+  const lunarOptions = () => {
+    const own = myDays().map(d => [d, nextMine(d)]).sort((a, b) => a[1] - b[1]), moon = LUNAR.map(x => `<option value="${x}">${x}</option>`).join('');
+    return own.length ? `<optgroup label="Personal">${own.map(([d, t]) => `<option value="my-${safe(d.id)}" data-note="${dayMonth(t)}">${safe(d.name)}</option>`).join('')}</optgroup><optgroup label="Lunar days">${moon}</optgroup>` : moon;
+  };
+  // a date brought over from the Tithi calculator, until another is chosen: { name, dates: this and later years' }
+  const tithi = () => S.tithi && (S.when === 'range' || mine()) && S.from === S.tithi.dates[0] && (!S.to || S.to === S.from) ? S.tithi : null;
+  const moves = () => LUNAR.includes(S.when) || !!FESTIVALS[S.when] || !!tithi();
+  const limit = (u) => tithi() ? Math.min(EVERY.year.most, S.tithi.dates.length - 1) : FESTIVALS[S.when] ? (festivalDates(S.when) ? festivalYears(S.when).length - 1 : 0) : EVERY[u].most;
+  const units = () => { const n = PERIOD.includes(S.kind) ? 0 : rangeDays().length; return !n ? [] : moves() ? (limit('year') > 0 ? ['year'] : []) : Object.keys(EVERY).filter(u => n <= EVERY[u].fits); };   // never so often that it would overlap itself
+  const repeating = () => S.repeat && units().length > 0;
   // "every" in the words of the date itself: Thursday of the week, 24th of the month, Year; a range gives its first and last day
   const everyName = (u) => {
     const d = rangeDays(), a = new Date(d[0]), b = new Date(d[d.length - 1]), one = d.length === 1;
@@ -500,9 +535,18 @@ const planner = (() => {
     return +new Date(end.getFullYear(), end.getMonth(), Math.min(S.every === 'year' && leapBorn() ? 29 : d.getDate(), end.getDate()));
   };
   // someone born on 29 February: the 28th in other years, the 29th again in leap years
-  const leapBorn = () => { const dob = S.when === 'birthday' ? acct?.profile.dob : S.when === 'dependent' ? person()?.dob : ''; return !!dob?.endsWith('-02-29') && S.from === nextBirthday(dob); };
-  const repeatDays = () => { const n = rangeDays().length; return Array.from({ length: S.times + 1 }, (_, i) => later(S.from, i)).flatMap(t => span(t, +dayAfter(new Date(t), n - 1))); };
-  const fillDays = () => recurs() ? (repeating() && S.times ? repeatDays() : rangeDays()) : PERIOD.includes(S.kind) ? (S.from ? span(S.from, endOf(S.from)) : []) : LUNAR.includes(S.when) ? sorted(S.picked) : !S.from || (two() && !S.to) ? [] : span(S.from, two() ? S.to : S.from);
+  const leapBorn = () => { const dob = S.when === 'birthday' ? acct?.profile.dob : S.when === 'dependent' ? person()?.dob : mine()?.date; return !!dob?.endsWith('-02-29') && S.from === nextBirthday(dob); };
+  const repeatDays = () => {
+    const base = rangeDays(), n = base.length, years = Array.from({ length: S.times }, (_, i) => i + 1);
+    if (tithi()) return S.tithi.dates.slice(0, S.times + 1);
+    if (LUNAR.includes(S.when)) return sorted(new Set([...base, ...years.flatMap(i => base.map(t => specialAgain(t, i)).filter(Boolean))]));
+    if (FESTIVALS[S.when]) {   // the whole festival each year; if its dates were changed by hand, the same part of it
+      const [first, ...rest] = festivalYears(S.when), whole = S.from === first.from && base[n - 1] === first.to, off = Math.round((S.from - first.from) / 86400000);
+      return [...base, ...rest.slice(0, S.times).flatMap(d => { const a = dayAfter(new Date(d.from), off); return whole ? span(d.from, d.to) : span(+a, +dayAfter(a, n - 1)); })];
+    }
+    return Array.from({ length: S.times + 1 }, (_, i) => later(S.from, i)).flatMap(t => span(t, +dayAfter(new Date(t), n - 1)));
+  };
+  const fillDays = () => PERIOD.includes(S.kind) ? (S.from ? span(S.from, endOf(S.from)) : []) : repeating() && S.times ? repeatDays() : rangeDays();
   const fillSlots = (k) => { const all = OFFERINGS[k].slots, hit = all.filter(s => S.time === 'both' || s[0] === S.time); return hit.length ? hit : all; };
   const fillList = () => !S.time || (repeating() && !S.times) ? [] : [...S.offers].flatMap(k => fillDays().filter(t => held(t, k)).flatMap(t => fillSlots(k).filter(s => !has(k, t, s[0])).map(s => [k, t, s[0]])));
   const dayMonth = (t) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -517,7 +561,7 @@ const planner = (() => {
   const signIn = `signin.html?next=make-offering.html`;
   const person = () => family.find(d => d.id === S.who);
   const knownDates = () => {
-    const t = S.when === 'birthday' ? nextBirthday(acct?.profile.dob) : S.when === 'dependent' ? nextBirthday(person()?.dob) : 0;
+    const t = mine() ? nextMine(mine()) : S.when === 'birthday' ? nextBirthday(acct?.profile.dob) : S.when === 'dependent' ? nextBirthday(person()?.dob) : 0;
     return t ? { from: t, to: t } : festivalDates(S.when);
   };
   const occasionName = () => {
@@ -538,7 +582,7 @@ const planner = (() => {
     $('wpWhenField').hidden = DATES.includes(S.kind);
     if (!DATES.includes(S.kind) && $('wpWhen').dataset.kind !== S.kind) {
       $('wpWhenLabel').textContent = KINDS[S.kind][1]; $('wpWhen').dataset.kind = S.kind;
-      $('wpWhen').innerHTML = `<option value="">Choose</option>${S.kind === 'festival' ? festivalOptions() : OCCASIONS[S.kind].map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}`;
+      $('wpWhen').innerHTML = `<option value="">Choose</option>${S.kind === 'festival' ? festivalOptions() : S.kind === 'lunar' ? lunarOptions() : OCCASIONS[S.kind].map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}`;
     }
     const pickWho = S.when === 'dependent' && family.length > 0;
     $('wpWhoField').hidden = !pickWho; el.querySelector('.wp-row').classList.toggle('has-who', pickWho);
@@ -550,13 +594,17 @@ const planner = (() => {
     $('wpFromField').hidden = !S.when || LUNAR.includes(S.when); $('wpToField').hidden = !two();
     $('wpFromLabel').textContent = S.when === 'range' ? 'From' : LONG.includes(S.when) ? 'First day' : PERIOD.includes(S.kind) ? 'Start date' : 'Date';
     $('wpTime').disabled = !fillDays().length;
-    const can = recurs() ? units() : [];
+    const can = units();
     $('wpRepeatBox').hidden = !can.length; $('wpRepeat').checked = S.repeat; $('wpRepeatRow').hidden = !S.repeat;
     if (can.length) {
-      if (!can.includes(S.every)) { S.every = FAMILY[S.when] ? 'year' : can[0]; S.times = 0; }   // a birthday or anniversary comes round once a year
+      if (!can.includes(S.every)) { S.every = FAMILY[S.when] || mine() ? 'year' : can[0]; S.times = 0; }   // a birthday or anniversary comes round once a year
+      S.times = Math.min(S.times, limit(S.every));
+      const only = can.length === 1; [$('wpEvery').closest('.input'), $('wpEveryLabel')].forEach(x => { x.hidden = only; });   // nothing to choose between
+      $('wpTimesLabel').textContent = only ? 'Every year for the next' : 'for the next';
       const names = can.map(everyName).join('|');
       if ($('wpEvery').dataset.names !== names) { $('wpEvery').dataset.names = names; $('wpEvery').innerHTML = can.map(u => `<option value="${u}">${everyName(u)}</option>`).join(''); }
-      if ($('wpTimes').dataset.unit !== S.every) { $('wpTimes').dataset.unit = S.every; $('wpTimes').innerHTML = `<option value="">Choose</option>${Array.from({ length: EVERY[S.every].most }, (_, i) => `<option value="${i + 1}">${plural(i + 1, S.every)}</option>`).join('')}`; }
+      const most = limit(S.every);
+      if ($('wpTimes').dataset.unit !== S.every + most) { $('wpTimes').dataset.unit = S.every + most; $('wpTimes').innerHTML = `<option value="">Choose</option>${Array.from({ length: most }, (_, i) => `<option value="${i + 1}">${plural(i + 1, S.every)}</option>`).join('')}`; }
       $('wpEvery').value = S.every; $('wpTimes').value = S.times || '';
     }
     const lunar = LUNAR.includes(S.when), dates = $('wpDates');
@@ -581,20 +629,55 @@ const planner = (() => {
     $('wpHint').innerHTML = (FESTIVALS[S.when] && !festivalDates(S.when) ? `<div class="mb-tbc"><span class="mb-tag">Placeholder</span><p>${FESTIVALS[S.when]} dates are to be confirmed by the Ashram. Until then, enter them yourself.</p></div>` : '')
       + `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (S.when === 'range' ? 'Choose a date, or the first and last day of a range.' : two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${lunarDays().length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
         : [`<b>${LUNAR.includes(S.when) && days.length > 1 ? `${days.length} ${S.when} days chosen` : days.length === 1 ? longDate(new Date(days[0])) : `${plural(days.length, 'day')}, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`}.</b>`,
-          rangeDays().length > 7 && repeating() ? `More than a week long, so ${units().length > 1 ? 'they can recur by month or year' : 'they can recur by year'}.` : '', S.time && repeating() && !S.times ? `Now choose how many ${S.every}s it recurs for.` : '',
-          !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing + leftOut : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].join(' ')}</p>`;
+          tithi() ? `${tithi().name}.` : '', !moves() && rangeDays().length > 7 && repeating() ? `More than a week long, so ${units().length > 1 ? 'they can recur by month or year' : 'they can recur by year'}.` : '', S.time && repeating() && !S.times ? `Now choose how many ${S.every}s it recurs for.` : repeating() && S.times && moves() ? (tithi() ? 'Later years use the same tithi.' : FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : 'Later years use the same days of the lunar calendar.') : '',
+          saved ? `Saved as ${safe(saved)} in My special days.` : !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing + leftOut : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].join(' ')}</p>`;
   };
   const add = () => {
     const list = fillList(); if (!list.length) return;
     // each press of Add stays its own line in the cart, one for each offering it books
     const again = repeating() ? `Recurring every ${S.every === 'year' ? 'year' : everyName(S.every)} for ${plural(S.times, S.every)}` : '';
-    const label = safe({ range: again, week: 'One week', month: 'One month', year: 'One year' }[S.kind] ?? (LUNAR.includes(S.when) ? S.when : [occasionName(), again.replace('R', 'r')].filter(Boolean).join(', '))), ids = {};
+    const label = safe({ range: tithi() ? [tithi().name, again.replace('R', 'r')].filter(Boolean).join(', ') : again, week: 'One week', month: 'One month', year: 'One year' }[S.kind] ?? ([LUNAR.includes(S.when) ? S.when : occasionName(), again.replace('R', 'r')].filter(Boolean).join(', '))), ids = {};
     list.forEach(([k, t, s]) => put(k, t, s, ids[k] ??= newAdd(k, label)));
     // a birthday or festival added here is already the occasion for those dates
-    if (FAMILY[S.when] || FESTIVALS[S.when]) { const name = occasionName(); list.forEach(([, t]) => { if (!notes.get(t)) notes.set(t, name); }); }
+    if (FAMILY[S.when] || FESTIVALS[S.when] || tithi() || mine()) { const name = mine()?.name || tithi()?.name || occasionName(); list.forEach(([, t]) => { if (!notes.get(t)) notes.set(t, name); }); }
     moveTo(Math.min(...list.map(x => x[1])));
     say(`Added ${plural(list.length, 'booking')}.`);
   };
+
+  // ----- a single date just added can be named and kept in My special days -----
+  const box = $('saveDay'), declined = new Set();
+  let asking = null;
+  const isoOf = (t) => toField(t).slice(5);
+  const askSave = () => {   // true when the pop-up opens
+    if (!box?.showModal || S.when !== 'range' || rangeDays().length !== 1) return false;
+    const t = tithi(), at = S.from, key = t ? `${t.sign}|${t.n}` : isoOf(at);
+    if (declined.has(key) || myDays().some(d => (d.tithi ? `${d.tithi.sign}|${d.tithi.n}` : d.date.slice(5)) === key)) return false;
+    asking = { key, at, tithi: t && { n: t.n, sign: t.sign, name: t.name }, dates: t ? t.dates.map(toField) : [], added: repeating() && S.times ? repeatDays() : [at] };
+    $('sdWhen').innerHTML = `<b>${longDate(new Date(at))}</b><span>${t ? `${safe(t.name)}. It comes round every year on this tithi.` : `It comes round every year on ${new Date(at).getDate()} ${MONTHS[new Date(at).getMonth()]}.`}</span>`;
+    $('sdName').value = ''; nameError('');
+    $('sdGuest').hidden = !!account.user;
+    document.documentElement.classList.add('doc-open'); box.showModal(); $('sdName').focus();
+    return true;
+  };
+  const nameError = (msg) => { $('sdName-error').textContent = msg; $('sdName-error').hidden = !msg; $('sdName').setAttribute('aria-invalid', !!msg); $('sdName').closest('.field').classList.toggle('invalid', !!msg); };
+  const afterAdd = () => { glow(); if (phone.matches) el.querySelector('.wp-nav').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: $('wpGrid').hidden ? 'nearest' : 'start' }); };
+  if (box) {
+    $('sdForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('sdName').value.trim(); if (!name) { nameError('Please enter a name.'); $('sdName').focus(); return; }
+      account.saveDays([...myDays(), { id: `s${Date.now().toString(36)}`, name, date: toField(asking.at), tithi: asking.tithi, dates: asking.dates }]);
+      asking.added.forEach(t => { const n = notes.get(t); if (!n || n === asking.tithi?.name) notes.set(t, name); });   // its name is the occasion too
+      if ($('wpWhen').dataset.kind === 'lunar') $('wpWhen').dataset.kind = '';   // listed afresh, with the new day
+      saved = name; box.close();
+    });
+    $('sdName').addEventListener('input', () => nameError(''));
+    [$('sdSkip'), box.querySelector('.doc-close')].forEach(b => b.addEventListener('click', () => box.close()));
+    box.addEventListener('close', () => {
+      document.documentElement.classList.remove('doc-open');
+      if (saved) say(`Saved as ${saved} in My special days.`); else declined.add(asking.key);   // not asked again for the same day
+      keep('#wpAdd'); afterAdd();
+    });
+  }
 
   // ----- the plan itself: a table on wide screens, a day at a time on phones -----
   const headCell = (t) => { const d = new Date(t); const wd = d.toLocaleDateString('en-IN', { weekday: 'short' }); return `<span>${t === +today && !phone.matches ? `Today<span class="visually-hidden">, ${wd}</span>` : wd}</span><b>${d.getDate()}</b>`; };
@@ -623,7 +706,7 @@ const planner = (() => {
   };
   const keep = (sel) => { render(); el.querySelector(sel)?.focus({ preventScroll: true }); };
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset; saved = '';
     if (d.slot) { const [k, t, s] = d.slot.split('|'); put(k, +t, s, has(k, +t, s) ? '' : newAdd(k, 'Picked in the calendar', `cal-${k}`)); keep(`[data-slot="${d.slot}"]`); }
     if (d.offer) { S.offers[S.offers.has(d.offer) ? 'delete' : 'add'](d.offer); keep(`[data-offer="${d.offer}"]`); }
     if (d.kind) { if (d.kind !== S.kind) { S.kind = d.kind; S.when = DATES.includes(d.kind) ? d.kind : ''; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = false; S.every = ''; S.picked.clear(); moveTo(+today); } keep(`[data-kind="${d.kind}"]`); }
@@ -633,13 +716,13 @@ const planner = (() => {
       S.offers.clear(); S.picked.clear(); S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = false; S.every = ''; moveTo(+today);
       keep('.wp-offer'); say('Choices cleared.');
     }
-    if (b.id === 'wpAdd') { add(); keep('#wpAdd'); glow(); if (phone.matches) el.querySelector('.wp-nav').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: $('wpGrid').hidden ? 'nearest' : 'start' }); }
+    if (b.id === 'wpAdd') { const n = adds.size; add(); keep('#wpAdd'); if (adds.size === n || !askSave()) afterAdd(); }
     if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(Math.max(+today, +dayAfter(new Date(S.start), b.id === 'wpNext' ? 7 : -7))); keep(`#${b.id}`); }
   });
   el.addEventListener('change', (e) => {
-    const id = e.target.id;
+    const id = e.target.id; saved = '';
     if (id === 'wpWho') S.who = e.target.value;
-    if (id === 'wpWhen') { S.when = e.target.value; S.who = ''; S.picked.clear(); }
+    if (id === 'wpWhen') { S.when = e.target.value; S.who = ''; S.picked.clear(); S.tithi = mine()?.tithi ? tithiFrom(mine().tithi) : null; }
     if (id === 'wpWhen' || id === 'wpWho') { const d = knownDates(); S.from = d ? d.from : 0; S.to = d ? d.to : 0; }
     if (id === 'wpTime') S.time = e.target.value;
     if (id === 'wpRepeat') S.repeat = e.target.checked;
@@ -667,7 +750,20 @@ const planner = (() => {
   const placeAdd = () => { phone.matches ? $('wpHint').before($('wpAdd')) : el.querySelector('.wp-when .wp-row').append($('wpAdd')); };
   placeAdd();
   phone.addEventListener('change', () => { placeAdd(); render(); });
-  return { render: renderAll, stage: () => stage,
+  // from the Tithi calculator: its date goes into the form, ready for an offering and a time
+  const useTithi = (t) => {
+    if (stage) setStage(0);
+    Object.assign(S, { kind: 'range', when: 'range', from: t.dates[0], to: 0, who: '', repeat: false, every: '', times: 0, tithi: t }); S.picked.clear();
+    follow(); render(); say(`${t.name}, ${longDate(new Date(t.dates[0]))}, is in the form.`);
+    goTo(el, S.offers.size ? $('wpTime') : el.querySelector('.wp-offer'));
+  };
+  // from My special days (make-offering.html?day=its id): that day is chosen, ready for an offering and a time
+  const useDay = (id) => {
+    if (!myDays().some(d => d.id === id)) return;
+    S.kind = 'lunar'; S.when = `my-${id}`; if (mine().tithi) S.tithi = tithiFrom(mine().tithi);
+    S.from = S.to = nextMine(mine()); follow(); render();
+  };
+  return { useTithi, useDay, render: renderAll, stage: () => stage,
     next: () => { if (show('offering')) setStage(1); else { fold(false); target.offering().focus(); } }, offer: (k) => S.offers.add(k),
     showRow: (k, days) => { if (stage) setStage(0); fold(false); if (idle(k)) S.offers.add(k); if (days.length && !week().some(t => days.includes(t))) moveTo(days[0]); else if (days.length) S.day = days.find(t => t >= S.start) || days[0]; render(); const row = el.querySelector(`[data-row="${k}"]`); goTo(phone.matches ? row : el, row.querySelector('button:enabled') || $('wpNext')); } };
 })();
