@@ -371,7 +371,7 @@ const planner = (() => {
   };
   const DATES = ['range', 'week', 'month', 'year'];
   const OCCASIONS = { family: Object.entries(FAMILY), lunar: LUNAR.map(x => [x, x]) };
-  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0, tithi: null, many: false };   // many: in the sentence, a range still waiting for its last day
+  const S = { start: +today, day: +today, offers: new Set(), kind: 'range', when: 'range', time: '', from: 0, to: 0, who: '', picked: new Set(), repeat: false, every: '', times: 0, tithi: null, many: false, chosen: false };   // many: in the sentence, a range still waiting for its last day
   let aside = '';   // what a spoken request asked for that couldn't be used
   let saved = '';   // the name a day was just saved under, said once beside Add
   const el = document.createElement('section');
@@ -580,6 +580,8 @@ const planner = (() => {
   // ----- the same choices written as a sentence: the form's own controls move into it, so both work alike -----
   let sn = false;
   const KIND_SAY = { day: 'on a day of my choice', several: 'over several days', week: 'for one week', month: 'for one month', year: 'for one year', family: 'for a family occasion', festival: 'for a festival', lunar: 'on a special day' };
+  // once chosen, only the joining word stays ("on 17 June", "for Diwali"); pressing it opens the list again
+  const KIND_JOIN = { day: 'on', several: 'from', family: 'for', festival: 'for', lunar: 'for' };
   const TIME_SAY = { morning: 'in the morning', evening: 'in the evening', both: 'in the morning and evening' };
   // the sentence's parts in order: the control each holds, and where it lives in the form (the sentence's own have no home)
   const PARTS = [['offers', 'snOffers'], ['kind', 'snKind'], ['when', 'wpWhen', 'wpWhenField'], ['who', 'wpWho', 'wpWhoField'], ['dates', 'wpDates', 'wpDatesField'], ['from', 'wpFrom', 'wpFromField'], ['to', 'wpTo', 'wpToField'], ['note'], ['time', 'wpTime', 'wpTimeField'], ['every', 'snEvery'], ['times', 'snTimes']];
@@ -612,7 +614,8 @@ const planner = (() => {
     [...$('snOffers').options].forEach(o => { o.selected = S.offers.has(o.value); });
     set('snOffers', 'which offering?', andList(NAMES.filter(k => S.offers.has(k)).map(nameOf)));
     const kind = S.kind === 'range' ? (S.many ? 'several' : 'day') : S.kind;
-    $('snKind').value = kind; set('snKind', '', KIND_SAY[kind]);
+    const asked = S.chosen || kind !== 'day' || !!S.from;   // false until they say when
+    $('snKind').value = asked ? kind : ''; set('snKind', 'when?', KIND_JOIN[kind] || KIND_SAY[kind]); part('kind').classList.toggle('sn-join', asked && kind in KIND_JOIN);
     set('wpWhen', { family: 'which occasion?', festival: 'which festival?' }[S.kind] || 'which day?', { birthday: 'my birthday', anniversary: 'my marriage anniversary', dependent: family.length ? 'the birthday of' : 'a dependant’s birthday' }[S.when] || '');
     set('wpWho', 'whom?', person()?.name || '');
     set('wpDates', 'which dates?', S.picked.size && S.picked.size < 4 ? daysLine(sorted(S.picked)) : '');
@@ -625,13 +628,13 @@ const planner = (() => {
     set('snTimes', `how many ${S.every}s?`);
     // each part in turn: the mark before it, then its joining word; false leaves it out until it is needed
     const note = period && S.from ? ['', `to ${full(endOf(S.from))}`] : tithi() ? [',', tithi().name] : false;
-    const text = { offers: ['', ''], kind: ['', ''], when: !DATES.includes(S.kind) && [',', ''], who: !$('wpWhoField').hidden && ['', ''], dates: LUNAR.includes(S.when) && [',', 'on'],
-      from: !$('wpFromField').hidden && (period ? ['', 'from'] : [',', several ? 'from' : S.kind === 'range' ? '' : 'on']), to: several && ['', 'to'], note,
+    const text = { offers: ['', ''], kind: ['', ''], when: !DATES.includes(S.kind) && ['', ''], who: !$('wpWhoField').hidden && ['', ''], dates: LUNAR.includes(S.when) && [',', 'on'],
+      from: asked && !$('wpFromField').hidden && (S.kind === 'range' ? ['', ''] : period ? ['', 'from'] : [',', several ? 'from' : 'on']), to: several && ['', 'to'], note,
       time: (S.time || days.length > 0) && [',', ''], every: S.time && can.length > 0 && [',', ''], times: repeating() && S.time && ['', 'for the next'] };
     let before = null, last = '';
     PARTS.forEach(([p, id]) => {
       const x = part(p), t = text[p]; x.hidden = !t; if (!t) return;
-      if (before) before.textContent = t[0];
+      if (before) before.textContent = last && !$(last).value ? '' : t[0];   // no comma straight after a question
       x.querySelector('.sn-pre').textContent = t[1] ? `${t[1]}${p === 'note' ? '' : ' '}` : ''; before = x.querySelector('.sn-post'); last = id;
       const b = x.querySelector('.pk-btn'); if (b && before.parentElement !== b) b.append(before);   // inside the button, so it stays with the last word when that wraps
     });
@@ -646,7 +649,7 @@ const planner = (() => {
   const renderFill = () => {
     el.querySelectorAll('[data-offer]').forEach(b => b.setAttribute('aria-pressed', S.offers.has(b.dataset.offer)));
     el.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === S.kind));
-    $('wpClear').hidden = !S.offers.size && S.kind === 'range' && !S.many && !S.from && !S.to;   // nothing chosen, nothing to clear
+    $('wpClear').hidden = !S.offers.size && S.kind === 'range' && !S.chosen && !S.many && !S.from && !S.to;   // nothing chosen, nothing to clear
     $('wpWhenField').hidden = DATES.includes(S.kind);
     if (!DATES.includes(S.kind) && $('wpWhen').dataset.kind !== S.kind) {
       $('wpWhenLabel').textContent = KINDS[S.kind][1]; $('wpWhen').dataset.kind = S.kind;
@@ -783,7 +786,7 @@ const planner = (() => {
     if (d.day) { S.day = +d.day; keep(`[data-day="${d.day}"]`); }
     if (d.goto) { fold(false); moveTo(+d.goto); keep('#wpNext'); }
     if (b.id === 'wpClear') {   // these choices only: what has been added stays in the cart
-      S.offers.clear(); S.picked.clear(); S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; moveTo(+today);
+      S.offers.clear(); S.picked.clear(); S.chosen = false; S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; moveTo(+today);
       if (sn) { render(); $('snOffers').focus(); } else keep('.wp-offer'); say('Choices cleared.');
     }
     if (b.id === 'snToggle') { setSentence(!sn); keep('#snToggle'); }
@@ -794,7 +797,7 @@ const planner = (() => {
     const id = e.target.id; saved = aside = '';
     if (id === 'wpWho') S.who = e.target.value;
     if (id === 'snOffers') S.offers = new Set([...e.target.selectedOptions].map(o => o.value));
-    if (id === 'snKind') { const k = e.target.value, range = k === 'day' || k === 'several'; setKind(range ? 'range' : k); if (range) { S.many = k === 'several'; S.to = 0; } }
+    if (id === 'snKind') { const k = e.target.value, range = k === 'day' || k === 'several'; setKind(range ? 'range' : k); if (range) { S.many = k === 'several'; S.to = 0; } S.chosen = true; }
     if (id === 'snEvery') { S.repeat = e.target.value !== 'once'; if (S.repeat) { if (S.every !== e.target.value) S.times = 0; S.every = e.target.value; } }
     if (id === 'snTimes') S.times = Number(e.target.value);
     if (id === 'wpWhen') { S.when = e.target.value; S.who = ''; S.picked.clear(); S.tithi = mine()?.tithi ? tithiFrom(mine().tithi) : null; }
@@ -852,7 +855,7 @@ const planner = (() => {
     if (f.offers.length) S.offers = new Set(f.offers);
     if (f.kind) {
       const range = f.kind === 'day' || f.kind === 'several';
-      Object.assign(S, { kind: range ? 'range' : f.kind, when: range ? 'range' : DATES.includes(f.kind) ? f.kind : f.when, who: f.who || '', many: f.kind === 'several', repeat: false, every: '', times: 0, tithi: null });
+      Object.assign(S, { chosen: false, kind: range ? 'range' : f.kind, when: range ? 'range' : DATES.includes(f.kind) ? f.kind : f.when, who: f.who || '', many: f.kind === 'several', repeat: false, every: '', times: 0, tithi: null });
       S.picked = new Set(f.picked || []);
       if (mine()?.tithi) S.tithi = tithiFrom(mine().tithi);
       const d = DATES.includes(S.kind) || LUNAR.includes(S.when) ? null : f.from ? { from: f.from, to: f.from } : knownDates();
