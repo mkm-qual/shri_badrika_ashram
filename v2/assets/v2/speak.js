@@ -161,7 +161,7 @@ if (typeof document !== 'undefined') (() => {
     mic.hidden = status.hidden = $s('sayNote').hidden = !Speech; if (!Speech) show(err, 'Voice recording isn’t available in this browser. Type what you would like to offer.');
     paint(); document.documentElement.classList.add('doc-open'); box.showModal(); (Speech ? mic : words).focus();
   });
-  // runs straight after "Make the sentence", and again (with nothing left to do) when the close event arrives
+  // runs straight after "Go to booking", and again (with nothing left to do) when the close event arrives
   const finish = () => {
     if (box.open || !document.documentElement.classList.contains('doc-open')) return;
     document.documentElement.classList.remove('doc-open');
