@@ -600,7 +600,6 @@ const planner = (() => {
     $('snToggle').textContent = on ? 'As a form' : 'As a sentence';
     if (on) $('snFoot').append($('wpAdd'), $('wpHint')); else { el.querySelector('.wp-when').append($('wpHint')); placeAdd(); }
     PARTS.forEach(([, id]) => id && $(id).repaint?.());
-    try { sessionStorage.setItem('sba-offer-view', on ? 'sentence' : 'form'); } catch (e) {}
   };
   const quietHint = ({ days, list, nothing, ready, single }) => {
     const says = [safe(aside), !days.length && FAMILY[S.when] ? familyHint() : '', repeating() && S.times && moves() ? (FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : tithi() ? 'Later years use the same tithi.' : 'Later years use the same days of the lunar calendar.') : '',
@@ -842,10 +841,8 @@ const planner = (() => {
     S.kind = 'lunar'; S.when = `my-${id}`; if (mine().tithi) S.tithi = tithiFrom(mine().tithi);
     S.from = S.to = nextMine(mine()); follow(); render();
   };
-  // opens as the sentence, unless the form was asked for (?view=form) or was the last one used in this visit
-  let view = new URLSearchParams(location.search).get('view');
-  try { view ||= sessionStorage.getItem('sba-offer-view'); } catch (e) {}
-  setSentence(view !== 'form');
+  // always opens as the sentence, unless the link asks for the form (?view=form)
+  setSentence(new URLSearchParams(location.search).get('view') !== 'form');
   // from a spoken request (speak.js): only what was said changes, and anything left out stays a question in the sentence
   const fill = (f) => {
     if (stage) setStage(0);
