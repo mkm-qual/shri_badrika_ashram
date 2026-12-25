@@ -85,6 +85,6 @@ const tithiDays = ({ n, sign }, from, until) => {
   use.addEventListener('click', () => { const { n, sign, name } = found[picked]; used = { n, sign, name, dates: next }; box.close(); });
 })();
 
-// arriving from My special days: its days are worked out here, so it is chosen once this file has loaded
+// arriving from Family occasions: its days are worked out here, so it is chosen once this file has loaded
 const askedDay = new URLSearchParams(location.search).get('day');
 if (askedDay) planner.useDay(askedDay);

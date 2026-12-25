@@ -285,8 +285,8 @@ if (page === 'dependants' && userName) {
   render();
 }
 
-// ===================== My special days =====================
-// Saved from Make an offering. Each comes round once a year, on its date or on its tithi
+// ===================== Family occasions =====================
+// Saved from Make an offering, with the birthdays in Dependants. Each comes round once a year, on its date or on its tithi
 if (page === 'days' && userName) {
   const list = $('dayList'), status = $('dayStatus');
   let renaming = null;
@@ -298,22 +298,23 @@ if (page === 'days' && userName) {
     return on(y) >= today ? on(y) : on(y + 1);
   };
   const when = (x) => { const d = nextOf(x); return d ? `Next on ${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : ''; };
-  const kind = (x) => x.tithi ? x.tithi.name : `Every ${local(x.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`;
+  const kind = (x) => x.tithi ? x.tithi.name : `${x.dep ? `${x.dep.relation || 'Dependant'} · ` : ''}Every ${local(x.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`;
   const icon = (n) => `<span class="ic" style="--i:url('icons/${n}.svg');--s:18px" aria-hidden="true"></span>`;
   const render = () => {
-    const days = [...data.specialDays].sort((a, b) => (nextOf(a) || Infinity) - (nextOf(b) || Infinity));
+    const births = data.dependants.filter(d => d.dob).map(d => ({ id: `dep-${d.id}`, name: `${d.name}’s birthday`, date: d.dob, dep: d }));
+    const days = [...data.specialDays, ...births].sort((a, b) => (nextOf(a) || Infinity) - (nextOf(b) || Infinity));
     $('dayCount').textContent = days.length;
     list.innerHTML = days.length ? days.map(x => `<li class="dep-item">
-        <span class="dep-initial" aria-hidden="true">${icon(x.tithi ? 'moon' : 'calendar')}</span>
+        <span class="dep-initial" aria-hidden="true">${icon(x.tithi ? 'moon' : x.dep ? 'user' : 'calendar')}</span>
         ${renaming === x.id ? `<form class="day-rename" data-id="${x.id}" novalidate><div class="field"><label for="dayName">Name</label><div class="input"><input id="dayName" maxlength="60" autocomplete="off" value="${esc(x.name)}" aria-describedby="dayName-error"></div><p class="field-error" id="dayName-error" hidden></p></div>
           <div class="acct-save"><button class="btn btn-primary" type="submit"><span>Save</span></button><button class="btn" type="button" data-cancel><span>Cancel</span></button></div></form>`
         : `<div class="dep-copy"><strong>${esc(x.name)}</strong><span>${esc(kind(x))}</span><span>${when(x)}</span></div>
         <div class="dep-actions">
           <a class="link-btn" href="make-offering.html?day=${encodeURIComponent(x.id)}">Offer<span class="visually-hidden"> on ${esc(x.name)}</span></a>
-          <button type="button" class="link-btn" data-rename="${x.id}">Rename<span class="visually-hidden"> ${esc(x.name)}</span></button>
-          <button type="button" class="link-btn danger" data-remove="${x.id}">Remove<span class="visually-hidden"> ${esc(x.name)}</span></button>
+          ${x.dep ? `<a class="link-btn" href="dependants.html">Edit in Dependants<span class="visually-hidden">, ${esc(x.name)}</span></a>` : `<button type="button" class="link-btn" data-rename="${x.id}">Rename<span class="visually-hidden"> ${esc(x.name)}</span></button>
+          <button type="button" class="link-btn danger" data-remove="${x.id}">Remove<span class="visually-hidden"> ${esc(x.name)}</span></button>`}
         </div>`}
-      </li>`).join('') : '<li class="dep-empty">No special days yet. Add a date on <a href="make-offering.html">Make an offering</a> and you can save it here.</li>';
+      </li>`).join('') : '<li class="dep-empty">No family occasions yet. Add a birthday in <a href="dependants.html">Dependants</a>, or save a date when you <a href="make-offering.html">make an offering</a>.</li>';
   };
   const focus = (sel) => (list.querySelector(sel) || document.querySelector('.acct-card-head .btn')).focus();
   const stop = (id) => { renaming = null; render(); focus(`[data-rename="${id}"]`); };
@@ -323,7 +324,7 @@ if (page === 'days' && userName) {
     if (b.dataset.rename) { renaming = b.dataset.rename; render(); $('dayName').focus(); $('dayName').select(); }
     if (b.dataset.remove) {
       const x = data.specialDays.find(d => d.id === b.dataset.remove);
-      if (!confirm(`Remove ${x.name} from your special days?`)) return;
+      if (!confirm(`Remove ${x.name} from your family occasions?`)) return;
       data.specialDays = data.specialDays.filter(d => d !== x); save(data); render();
       flash(status, `${x.name} was removed.`); focus('[data-remove]');
     }

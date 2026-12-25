@@ -181,7 +181,7 @@ window.sbaAccount = (() => {
   };
   const load = () => { try { return { ...SAMPLE, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return SAMPLE; } };
   const save = (data) => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
-  // My special days: in the account when signed in. Signed out they wait in this browser, and join the account at the next sign-in
+  // Family occasions the devotee has saved: in the account when signed in. Signed out they wait in this browser, and join the account at the next sign-in
   const GUEST = 'sba-guest-days';
   const guest = () => { try { return JSON.parse(localStorage.getItem(GUEST) || '[]'); } catch (e) { return []; } };
   const days = () => user ? load().specialDays : guest();
@@ -211,7 +211,7 @@ window.sbaAccount = (() => {
     wrap.innerHTML = `<button type="button" class="pill-user signed-in" aria-haspopup="true" aria-expanded="false" aria-label="Your account: ${name.replace(/"/g, '')}" title="${name.replace(/"/g, '')}"><span class="pill-initial" aria-hidden="true">${initial}</span></button>
       <div class="dropdown acct-drop">
         <p class="acct-drop-who"><strong></strong><span>Signed in</span></p>
-        ${item('my-bookings.html', 'My bookings')}${item('dependants.html', 'Dependants')}${item('my-special-days.html', 'My special days')}${item('profile.html', 'Profile settings')}
+        ${item('my-bookings.html', 'My bookings')}${item('dependants.html', 'Dependants')}${item('my-special-days.html', 'Family occasions')}${item('profile.html', 'Profile settings')}
         <a href="donate.html?signed-in#my-recurring" data-crumb-label="My donations">My donations</a>
         <button type="button" class="acct-drop-out" data-signout>Sign out</button>
       </div>`;

@@ -1020,6 +1020,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .bk-steps { gap: 8px; justify-content: space-between; } .bk-step, .bk-step-btn { gap: 6px; }
   .bk-step:not(:last-child)::after { content: none; } .bk-step-name { font-size: 13px; }
 }
-/* My special days: renaming a day in its row */
+/* Family occasions: renaming a day in its row */
 .day-rename { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; } .day-rename .field { flex: 1 1 220px; } .day-rename .acct-save { margin: 0; padding: 0; border: 0; }
 .dep-item:has(.day-rename) .dep-initial { align-self: flex-start; }
