@@ -270,9 +270,7 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 @media (min-width: 1101px) { .mb-layout .mb-scroll { display: flex; flex-direction: column; min-height: 60px; } }
 @media (max-width: 1100px) { .mb-layout .mb-cart .mo-sum-total { display: none; } }   /* the bar above already shows it */
 /* a dependant's birthday: occasion and name on one line, date and time on the next */
-.wp-row.has-who #wpWhenField, .wp-row.has-who #wpWhoField { flex: 1 1 calc(50% - 5px); }
 .field-hint a { color: var(--brown); text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 768px) { .wp-row.has-who #wpWhenField, .wp-row.has-who #wpWhoField { flex-basis: 100%; } }
 /* options with icons (time of day) */
 .pk-label { display: inline-flex; align-items: center; gap: 10px; } .pk-ics { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-muted); }
 .pk-label .pk-ics { justify-content: center; width: 38px; } .pk-value .pk-ics { margin-right: 8px; vertical-align: -3px; }
@@ -354,7 +352,7 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .ti-dialog .btn:disabled { opacity: .5; cursor: default; }
 @media (max-width: 768px) { .ti-dialog { width: 100vw; height: fit-content; } .ti-dialog .doc-foot { padding: 14px 20px max(14px, env(safe-area-inset-bottom)); } }
 @media (max-width: 480px) { .mo-intro.ti-intro { flex-wrap: nowrap; } .ti-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; } }   /* stays on the title's line; still read out in full */
-/* naming a day just added, for My special days */
+/* naming a day just added, for Family occasions */
 .sd-form { display: contents; }
 .sd-when { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: var(--fs-ui); line-height: var(--lh-ui); } .sd-when b { font-weight: 500; color: var(--ink); } .sd-when span { color: var(--ink-muted); }
 .sd-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

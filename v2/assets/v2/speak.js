@@ -83,7 +83,7 @@ const understand = (said, { today, lastStart, festivals, special, days = [], fam
   // ----- what kind of day it is -----
   const months = [...new Set([...r.matchAll(new RegExp(`\\b${mon}\\b`, 'g'))].map(x => x[1]).filter((x, _, all) => x !== 'may' || all.length > 1 || /\b(in|of|and) may\b/.test(r)).map(mi))];
   const first = found[0], second = found[1];
-  if (hit('day')[0]) { f.kind = 'lunar'; f.when = `my-${hit('day')[0].key}`; }
+  if (hit('day')[0]) { f.kind = 'family'; f.when = `my-${hit('day')[0].key}`; }
   else if (hit('festival')[0]) { f.kind = 'festival'; f.when = hit('festival')[0].key; f.extra ||= hit('festival').length > 1; }
   else if (birthday || wedding) {
     f.kind = 'family';
@@ -92,9 +92,9 @@ const understand = (said, { today, lastStart, festivals, special, days = [], fam
       const after = (r.slice(r.indexOf('birthday')).match(/^birthday of (?:my )?((?:\S+ ?){1,2})/)?.[1] || '').trim().split(' '), near = [...before, ...after];
       const kin = near.map(w => REL[w]).find(Boolean), one = family.filter(p => near.some(w => w.length > 2 && sound(w) === sound(p.name.split(' ')[0])));
       const who = one[0] || (kin && family.filter(p => p.relation === kin).length === 1 ? family.find(p => p.relation === kin) : null);
-      f.when = who || kin ? 'dependent' : 'birthday'; f.who = who?.id || '';
+      f.when = who ? `dep-${who.id}` : !kin ? 'birthday' : family.length ? '' : 'dependent';   // not among the dependants: left as a question
     } else f.when = 'anniversary';
-    if (first && usable(first.t)) f.from = first.t;
+    if (f.when && first && usable(first.t)) f.from = first.t;
   } else if (lunar) {
     f.kind = 'lunar'; f.when = lunar.key; f.extra ||= hit('lunar').some(h => h.key !== lunar.key);
     let list = [...special].filter(([t, k]) => k === lunar.key && t >= t0 && t <= +lastStart).map(([t]) => t).sort((a, b) => a - b);
