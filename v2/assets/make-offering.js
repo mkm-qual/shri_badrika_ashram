@@ -433,9 +433,8 @@ const planner = (() => {
   next.type = 'submit'; next.className = 'btn btn-primary wp-proceed'; next.innerHTML = `<span>${PROCEED}</span>${ic('chevron-right', 13)}`;
   el.append(next);
   const pr = document.createElement('section');
-  pr.className = 'mo-step'; pr.id = 'prayers'; pr.setAttribute('aria-labelledby', 'prTitle');
-  pr.innerHTML = `<header class="mo-step-head"><div><h2 id="prTitle" tabindex="-1">Occasion or prayer</h2><p>Optional</p></div></header>
-    <div id="prList"></div>`;
+  pr.className = 'mo-step'; pr.id = 'prayers'; pr.setAttribute('aria-labelledby', 'moTitle');
+  pr.innerHTML = `<div id="prList"></div>`;
   el.after(pr);
   // the calendar folds away under its title; anything that points into it opens it again
   const fold = (shut) => {
@@ -490,7 +489,7 @@ const planner = (() => {
     if (push) history.pushState({ stage }, '');
     openCart(false, false);
     scrollTo({ top: 0, behavior: 'instant' });
-    if (stage) $('prTitle').focus({ preventScroll: true });
+    if (stage) $('moTitle').focus({ preventScroll: true });
   };
   pr.addEventListener('input', (e) => { const d = e.target.dataset; if (!d.add) return; const p = prayersOf(d.add); if (d.t) { p.notes.set(+d.t, e.target.value); p.same = false; } else { p.all = e.target.value; p.same = true; } });
   pr.addEventListener('change', (e) => {
@@ -872,6 +871,7 @@ const planner = (() => {
     document.querySelector('.mo-pay > span').textContent = stage ? 'Proceed to pay' : PROCEED;
     if (stage) renderPrayers();
     stepCrumb();
+    $('moTitle').textContent = stage ? 'Occasion or prayer' : 'Make an offering'; $('moOptional').hidden = !stage;   // the page heading names the step
     renderFill(); renderGrid(); renderDone();
   };
   const setKind = (kind) => { if (kind === S.kind) return; S.kind = kind; S.when = DATES.includes(kind) ? kind : ''; S.time = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; S.picked.clear(); moveTo(+today); };

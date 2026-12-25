@@ -185,7 +185,6 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .wp-proceed { display: none; }
 @media (max-width: 1100px) { .wp-proceed { display: flex; justify-content: center; width: 100%; min-height: 50px; } }
 .mb-layout .mo-pay { padding-inline: 12px; white-space: nowrap; }
-#prTitle:focus { outline: 0; }
 .pr-card { padding-block: 6px; }
 .pr-same { min-height: 48px; }
 .pr-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px 28px; align-items: start; padding: 16px 0; border-top: 1px solid var(--rule); }
@@ -449,3 +448,6 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 /* one field for the whole group stays in view, folded or open; the dates it covers run in two columns under it */
 .pr-all { padding: 2px 0 16px; }
 @media (min-width: 769px) { .pr-list.same { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } .pr-list.same .pr-more { grid-column: 1 / -1; } }
+/* second step: the page heading is "Occasion or prayer", with Optional beside it */
+.ti-intro .section-heading:has(#moOptional:not([hidden])) { display: flex; flex-flow: row wrap; align-items: baseline; gap: 0 16px; }
+#moOptional { margin: 0; font-size: var(--fs-ui); color: var(--ink-muted); } #moOptional[hidden] { display: none; } #moTitle:focus { outline: none; }
