@@ -437,3 +437,4 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .pk-cal .mb-day.off[data-why]:hover { border-color: var(--rule); background: var(--light-green-hover); }
 .wp-none { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; font-size: var(--fs-sm); } .wp-none[data-why]:hover { background: var(--light-green-hover); }
 .pk-foot [data-today][aria-disabled="true"] { color: var(--ink-muted); text-decoration-color: var(--rule); cursor: help; }
+.wp-at { font-size: 12.5px; white-space: nowrap; }   /* once a day: its time, in place of a sun or moon */
