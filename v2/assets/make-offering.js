@@ -435,8 +435,7 @@ const planner = (() => {
   el.append(next);
   const pr = document.createElement('section');
   pr.className = 'mo-step'; pr.id = 'prayers'; pr.setAttribute('aria-labelledby', 'prTitle');
-  pr.innerHTML = `<button type="button" class="mb-link pr-back" id="prBack">${ic('arrow-left', 15)}Back to dates</button>
-    <header class="mo-step-head"><div><h2 id="prTitle" tabindex="-1">Occasion or prayer</h2><p>Optional</p></div></header>
+  pr.innerHTML = `<header class="mo-step-head"><div><h2 id="prTitle" tabindex="-1">Occasion or prayer</h2><p>Optional</p></div></header>
     <div id="prList"></div>`;
   el.after(pr);
   // the calendar folds away under its title; anything that points into it opens it again
@@ -464,7 +463,8 @@ const planner = (() => {
   let stage = 0;
   const safe = (x) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const field = (id, label, value, data = '') => `<div class="field"><label class="visually-hidden" for="${id}">${label}</label><div class="input area"><textarea id="${id}" ${data} rows="1" placeholder="A birthday, in memory of someone, or a prayer">${safe(value)}</textarea></div></div>`;
-  // one card for each addition, as in the cart, in the order their dates come
+  // one card for each addition, as in the cart, in the order their dates come. Each folds under its name: folded, it still has its tick box and field, and opening it lists the dates
+  const dated = (t) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`; };
   const renderPrayers = () => {
     $('prList').innerHTML = additions().sort((a, b) => a.days[0] - b.days[0]).map(({ id, k, label, groups, days }) => {
       const p = prayersOf(id), { notes, most } = p, name = nameOf(k), many = days.length > 1;
@@ -473,10 +473,16 @@ const planner = (() => {
       const own = new Set(days.map(t => notes.get(t) || '')), one = many && (p.same ?? own.size < 2);
       if (one && p.same === null) p.all = [...own][0];
       const times = (t) => groups.find(g => g.days.includes(t)).slots.map(slotName).join(', ');
-      const rows = days.slice(0, most).map(t => `<div class="pr-row"><div class="pr-day"><h4>${longDate(new Date(t))}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</h4><p>${times(t)}</p></div>${one ? '' : field(`pr-${id}-${t}`, `Occasion or prayer for ${name}, ${longDate(new Date(t))}`, notes.get(t) || '', `data-add="${id}" data-t="${t}"`)}</div>`).join('');
+      const rows = days.slice(0, most).map(t => `<div class="pr-row"><div class="pr-day"><h4>${longDate(new Date(t))}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</h4><p>${times(t)}</p></div>${one || !many ? '' : field(`pr-${id}-${t}`, `Occasion or prayer for ${name}, ${longDate(new Date(t))}`, notes.get(t) || '', `data-add="${id}" data-t="${t}"`)}</div>`).join('');
+      const open = p.open ?? (many && !one), title = `${icon(k, 20)}${name}`;   // opens by itself only when its dates differ
+      const same = many ? `<label class="check pr-same"><input type="checkbox" id="pr-${id}-same" data-same="${id}"${one ? ' checked' : ''}><span>Use the same for every date<span class="visually-hidden"> of ${name}</span></span></label>` : '';
+      const said = one || !many ? '' : [...new Set(days.map(t => (notes.get(t) || '').trim()).filter(Boolean))].join(', ');   // shown while it is folded, when each date has its own
+      const whole = one ? field(`pr-${id}-all`, `Occasion or prayer for every date of ${name}`, p.all, `data-add="${id}"`) : many ? '' : field(`pr-${id}-${days[0]}`, `Occasion or prayer for ${name}, ${longDate(new Date(days[0]))}`, notes.get(days[0]) || '', `data-add="${id}" data-t="${days[0]}"`);
+      const head = `<header class="pr-top${many ? ' has-same' : ''}"><h3 class="pr-fold" id="pr-${id}-title"><button type="button" id="pr-${id}-fold" data-fold="${id}" aria-expanded="${open}" aria-controls="pr-${id}-body"><span class="pr-name">${title}</span><span class="pr-sum">${[label, many ? plural(days.length, 'date') : '', `${many ? dated(days[0]).replace(new RegExp(` ${new Date(days[days.length - 1]).getFullYear()}$`), '') + ' – ' : ''}${dated(days[days.length - 1])}`].filter(Boolean).map((x, n, a) => `<span>${x}${n < a.length - 1 ? ' ·' : ''}</span>`).join(' ')}</span>${!open && said.trim() ? `<span class="pr-said">${safe(said)}</span>` : ''}${ic('chevron-down', 18)}</button></h3>${same}</header>`;
       return `<section class="wp-card pr-card" aria-labelledby="pr-${id}-title">
-        <header class="pr-head"><div><h3 id="pr-${id}-title">${icon(k, 20)}${name}</h3>${label ? `<p>${label}</p>` : ''}</div>${many ? `<label class="check pr-same"><input type="checkbox" id="pr-${id}-same" data-same="${id}"${one ? ' checked' : ''}><span>Use the same for every date<span class="visually-hidden"> of ${name}</span></span></label>` : ''}</header>
-        <div class="pr-list${one ? ' same' : ''}">${one ? `<div class="pr-all">${field(`pr-${id}-all`, `Occasion or prayer for every date of ${name}`, p.all, `data-add="${id}"`)}</div>` : ''}${rows}${days.length > most ? `<div class="pr-more"><span>Showing ${most} of ${days.length} dates</span><button type="button" class="mb-link" id="pr-${id}-more" data-list="${id}">Show ${Math.min(30, days.length - most)} more</button></div>` : ''}</div>
+        ${head}
+        ${whole ? `<div class="pr-all">${whole}</div>` : ''}
+        <div id="pr-${id}-body"${open ? '' : ' hidden'}><div class="pr-list${whole ? ' same' : ''}">${rows}${days.length > most ? `<div class="pr-more"><span>Showing ${most} of ${days.length} dates</span><button type="button" class="mb-link" id="pr-${id}-more" data-list="${id}">Show ${Math.min(30, days.length - most)} more</button></div>` : ''}</div></div>
       </section>`;
     }).join('');
   };
@@ -490,12 +496,29 @@ const planner = (() => {
   pr.addEventListener('input', (e) => { const d = e.target.dataset; if (!d.add) return; const p = prayersOf(d.add); if (d.t) { p.notes.set(+d.t, e.target.value); p.same = false; } else { p.all = e.target.value; p.same = true; } });
   pr.addEventListener('change', (e) => {
     const id = e.target.dataset.same; if (!id) return;
-    const p = prayersOf(id); p.same = e.target.checked;
+    const p = prayersOf(id); p.same = e.target.checked; if (!p.same) p.open = true;   // each date now needs its own, so they are shown
+   
     if (p.same) p.all = p.all || additions().find(a => a.id === id).days.map(t => p.notes.get(t)).find(Boolean) || '';   // each date's own words are kept, in case this is switched off again
     render(); $(e.target.id).focus({ preventScroll: true });
   });
+  pr.addEventListener('click', (e) => { const b = e.target.closest('[data-fold]'); if (!b) return; prayersOf(b.dataset.fold).open = b.getAttribute('aria-expanded') !== 'true'; render(); $(b.id).focus({ preventScroll: true }); });
   pr.addEventListener('click', (e) => { const id = e.target.dataset.list; if (!id) return; prayersOf(id).most += 30; render(); $(e.target.id)?.focus({ preventScroll: true }); });
-  $('prBack').addEventListener('click', () => setStage(0));
+  // the breadcrumb carries this step: "Make an offering" and the back arrow return to the dates
+  const crumbs = document.querySelector('nav.crumbs');
+  const stepCrumb = () => {
+    const back = crumbs.querySelector('.crumb-back'), at = crumbs.querySelector('[data-step]');
+    if (!!stage === !!at) return;
+    crumbs.classList.toggle('at-step', !!stage);
+    if (stage) {
+      if (back) { back.dataset.href = back.getAttribute('href'); back.setAttribute('href', '#dates'); back.setAttribute('aria-label', 'Back to dates'); }
+      const page = crumbs.querySelector('[aria-current]');
+      page.outerHTML = `<a href="#dates" data-step>${page.textContent}</a><span class="sep" aria-hidden="true">/</span><span aria-current="step">Occasion or prayer</span>`;
+    } else {
+      if (back) { back.setAttribute('href', back.dataset.href); back.setAttribute('aria-label', 'Back'); }
+      at.nextElementSibling.remove(); at.nextElementSibling.remove(); at.outerHTML = `<span aria-current="page">${at.textContent}</span>`;
+    }
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest?.('a[href="#dates"]')) return; e.preventDefault(); e.stopPropagation(); setStage(0); }, true);   // the page's own breadcrumb and its copy in the header
   history.replaceState({ stage: 0 }, '');
   addEventListener('popstate', (e) => { if (e.state && 'stage' in e.state) setStage(chosen().length ? e.state.stage : 0, false); });
 
@@ -820,11 +843,21 @@ const planner = (() => {
 
   // ----- the plan itself: a table on wide screens, a day at a time on phones -----
   const headCell = (t) => { const d = new Date(t); const wd = d.toLocaleDateString('en-IN', { weekday: 'short' }); return `<span>${t === +today && !phone.matches ? `Today<span class="visually-hidden">, ${wd}</span>` : wd}</span><b>${d.getDate()}</b>`; };
+  // the arrows go to the next or previous dates of the selection (29 Dec this year, then 29 Dec next year); near ones, or none left that way, move a week.
+  // the selection is what is being chosen above or, once that is added, what is in the cart
+  const jump = (dir) => {
+    const now = marked(), all = now.length ? now : S.offers.size ? [] : sorted(new Set(NAMES.flatMap(daysOf)));
+    const plain = Math.max(+today, +dayAfter(new Date(S.start), 7 * dir));
+    const to = dir > 0 ? all.find(t => t >= plain) : all.filter(t => t < S.start).pop();
+    if (!to) return { to: plain };
+    return (dir > 0 ? to < +dayAfter(new Date(plain), 7) : to >= plain) ? { to: plain } : { to, far: true };
+  };
   const renderGrid = () => {
     on = new Set(marked()); will = new Set(fillList().map(x => x.join('|')));
     const days = week(), a = new Date(days[0]), b = new Date(days[days.length - 1]);
-    $('wpTitleDates').textContent = a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${phone.matches ? MONTHS[b.getMonth()].slice(0, 3) : MONTHS[b.getMonth()]} ${b.getFullYear()}` : `${a.getDate()} ${MONTHS[a.getMonth()].slice(0, 3)} – ${b.getDate()} ${MONTHS[b.getMonth()].slice(0, 3)}${phone.matches ? '' : ` ${b.getFullYear()}`}`;
+    $('wpTitleDates').textContent = a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${phone.matches ? MONTHS[b.getMonth()].slice(0, 3) : MONTHS[b.getMonth()]} ${b.getFullYear()}` : `${a.getDate()} ${MONTHS[a.getMonth()].slice(0, 3)} – ${b.getDate()} ${MONTHS[b.getMonth()].slice(0, 3)} ${b.getFullYear()}`;
     $('wpPrev').disabled = S.start <= +today; $('wpNext').disabled = +b >= +lastDay;
+    [['wpPrev', -1, 'Previous'], ['wpNext', 1, 'Next']].forEach(([id, dir, word]) => { const j = jump(dir), says = j.far ? `${word} selected date, ${dated(j.to)}` : `${word} 7 days`; $(id).setAttribute('aria-label', says); $(id).title = says; });
     if (phone.matches) {
       const t = S.day, count = (d) => NAMES.reduce((n, k) => n + (grid[k].get(d)?.size || 0), 0);
       $('wpGrid').innerHTML = `<div class="wp-days" role="group" aria-label="Day">${days.map(d => { const n = count(d); return `<button type="button" class="wp-day${d === +today ? ' today' : ''}${on.has(d) ? ' on' : ''}" data-day="${d}" aria-pressed="${d === t}" aria-label="${longDate(new Date(d))}${n ? `, ${plural(n, 'booking')}` : ''}">${headCell(d)}<small>${n || ''}</small></button>`; }).join('')}</div>
@@ -841,6 +874,7 @@ const planner = (() => {
     document.querySelector('.mo-consent').hidden = !stage;
     document.querySelector('.mo-pay > span').textContent = stage ? 'Proceed to pay' : PROCEED;
     if (stage) renderPrayers();
+    stepCrumb();
     renderFill(); renderGrid(); renderDone();
   };
   const setKind = (kind) => { if (kind === S.kind) return; S.kind = kind; S.when = DATES.includes(kind) ? kind : ''; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; S.picked.clear(); moveTo(+today); };
@@ -859,7 +893,7 @@ const planner = (() => {
     if (b.id === 'snToggle') { setSentence(!sn); keep('#snToggle'); }
     if (b.id === 'wpAdd') { add(); if (!done) return; const asks = askSave(); reset(); if (asks) render(); else afterAdd(); }
     if (b.id === 'wpNew') { done = null; render(); (sn ? $('snOffers') : el.querySelector('.wp-offer')).focus({ preventScroll: true }); }
-    if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(Math.max(+today, +dayAfter(new Date(S.start), b.id === 'wpNext' ? 7 : -7))); keep(`#${b.id}`); }
+    if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(jump(b.id === 'wpNext' ? 1 : -1).to); keep(`#${b.id}`); }
   });
   el.addEventListener('change', (e) => {
     const id = e.target.id; saved = aside = '';

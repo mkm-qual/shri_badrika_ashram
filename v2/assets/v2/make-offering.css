@@ -185,8 +185,6 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .wp-proceed { display: none; }
 @media (max-width: 1100px) { .wp-proceed { display: flex; justify-content: center; width: 100%; min-height: 50px; } }
 .mb-layout .mo-pay { padding-inline: 12px; white-space: nowrap; }
-.pr-back { display: inline-flex; align-items: center; align-self: flex-start; gap: 8px; text-decoration: none; }
-.pr-back:hover { text-decoration: underline; }
 #prTitle:focus { outline: 0; }
 .pr-card { padding-block: 6px; }
 .pr-same { min-height: 48px; }
@@ -295,15 +293,6 @@ button.mb-day.sel:hover { border-color: var(--ink); }
   .wp-nav .mo-cal-month { font-size: 18px; }
 }
 @media (max-width: 350px) { .wp-row .field { flex-basis: 100%; } .wp-offer { font-size: 15px; } .wp-line .wp-slot { padding-inline: 4px; font-size: 13px; } .wp-line .wp-slot .ic { display: none; } .wp-nav { gap: 5px; } .wp-nav .mo-cal-month { font-size: 16px; } }
-/* "same for every date" sits over the fields it fills, against the right edge */
-@media (min-width: 769px) {
-  .pr-card .pr-same:not([hidden]) { display: flex; width: fit-content; margin-left: auto; }
-  /* ticked: the one field stays under it, with the dates it covers down the left */
-  .pr-list.same { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 28px; border-top: 1px solid var(--rule); }
-  .pr-list.same > * { grid-column: 1; }
-  .pr-list.same > .pr-all { grid-column: 2; grid-row: 1 / span 60; align-self: start; padding: 16px 0; }
-  .pr-list.same > .pr-all + .pr-row { border-top: 0; }
-}
 /* phones: the date and its button take a line of their own, above the week controls */
 @media (max-width: 768px) { .wp-nav { flex-wrap: wrap; } .wp-nav .wp-fold { flex: 1 0 100%; justify-content: space-between; font-size: 20px; } .wp-fold-cta { height: 44px; } }
 /* dates just added while the calendar is closed: its button pulses three times, a glow that breathes and a ring that spreads from it */
@@ -423,10 +412,8 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .added .wp-nav:has(+ #wpGrid[hidden]) { justify-content: center; } .added .wp-nav:has(+ #wpGrid[hidden]) .wp-fold { flex: 0 1 auto; width: auto; margin-inline: auto; }
 /* occasion or prayer: a card for each offering added, with its own "same for every date" */
 #prList { display: flex; flex-direction: column; gap: 20px; }
-.pr-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; padding: 8px 0; }
-.pr-head h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 300 24px/1.3 var(--font-heading); letter-spacing: -0.01em; color: var(--ink); } .pr-head h3 .ic { color: var(--brown); }
-.pr-head p, .pr-day p { margin: 4px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-muted); }
-@media (max-width: 768px) { .pr-head { flex-wrap: wrap; } .pr-head h3 { font-size: 21px; } }
+
+.pr-day p { margin: 4px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-muted); }
 /* what the chosen offerings aren't held on can be seen but not chosen */
 .pk-opt[aria-disabled="true"] { color: var(--dark-tertiary); cursor: default; } .pk-opt[aria-disabled="true"] small { color: inherit; } .pk-opt[aria-disabled="true"] .ic { opacity: .55; }
 .pk-opt.at[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1px var(--rule); }
@@ -438,3 +425,29 @@ button.mb-day.sel:hover { border-color: var(--ink); }
 .wp-none { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; font-size: var(--fs-sm); } .wp-none[data-why]:hover { background: var(--light-green-hover); }
 .pk-foot [data-today][aria-disabled="true"] { color: var(--ink-muted); text-decoration-color: var(--rule); cursor: help; }
 .wp-at { font-size: 12.5px; white-space: nowrap; }   /* once a day: its time, in place of a sun or moon */
+/* several offerings: each folds under its name */
+.pr-fold { margin: 0; font: inherit; }
+.pr-fold button { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 3px 16px; width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.pr-fold button > .ic { grid-column: 2; grid-row: 1 / span 3; color: var(--ink-muted); transition: transform .2s var(--ease-out, ease); }
+.pr-fold [aria-expanded="true"] > .ic { transform: rotate(180deg); } .pr-fold button:hover > .ic { color: var(--ink); }
+.pr-fold button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pr-name { display: flex; align-items: center; gap: 10px; font: 300 24px/1.3 var(--font-heading); letter-spacing: -0.01em; } .pr-name .ic { color: var(--brown); }
+.pr-sum, .pr-said { grid-column: 1; font: 400 var(--fs-sm)/1.5 var(--font-body); color: var(--ink-muted); }
+.pr-said { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.pr-card { padding-block: 2px; } #prList { gap: 12px; }
+@media (max-width: 768px) { .pr-name { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .pr-fold button > .ic { transition: none; } }
+/* phones: at the second step the breadcrumb keeps just the step before and this one */
+@media (max-width: 768px) { .crumbs.at-step > a:not(.crumb-back, [data-step]), .crumbs.at-step > a:not(.crumb-back, [data-step]) + .sep { display: none; } }
+/* open: name and dates on the left; the tick box and the arrow share their row on the right */
+.pr-top { position: relative; } .pr-sum, .pr-said { padding-left: 30px; }   /* in line with the name, past its icon */
+@media (min-width: 769px) {
+  .pr-top.has-same .pr-fold button { padding-right: 0; } .pr-top.has-same :is(.pr-sum, .pr-said) { margin-right: 260px; }
+  .pr-card .pr-top .pr-same:not([hidden]) { position: absolute; top: 50%; right: 34px; min-height: 44px; margin: 0; padding-right: 16px; transform: translateY(-50%); }
+  .pr-top .pr-same::after { content: ''; position: absolute; right: 0; top: 50%; height: 20px; border-right: 1px solid var(--rule); transform: translateY(-50%); }
+}
+@media (max-width: 768px) { .pr-top.has-same .pr-fold button { padding-bottom: 4px; } .pr-top .pr-same { min-height: 44px; margin: 0 0 6px 30px; } }
+.pr-sum > span { display: inline-block; white-space: nowrap; }
+/* one field for the whole group stays in view, folded or open; the dates it covers run in two columns under it */
+.pr-all { padding: 2px 0 16px; }
+@media (min-width: 769px) { .pr-list.same { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } .pr-list.same .pr-more { grid-column: 1 / -1; } }
