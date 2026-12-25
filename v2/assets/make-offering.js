@@ -6,10 +6,10 @@ const form = $('offerForm');
 
 // Times and amounts per offering. The amounts are placeholders until the Ashram confirms its fees.
 const OFFERINGS = {
-  abhishekam:  { name: 'Abhishekam',  fee: 2100, img: 'offering-abhishekam-card.jpg?v=2', slots: [['morning', 'Morning', '7:00 AM']] },
+  abhishekam:  { name: 'Abhishekam',  fee: 2100, img: 'offering-abhishekam-card.jpg?v=2', slots: [['once', '', '7:00 AM']] },
   aarti:       { name: 'Aarti',       fee: 501,  img: 'offering-aarti-card.jpg?v=4', slots: [['morning', 'Morning', '6:30 AM'], ['evening', 'Evening', '7:00 PM']] },
   sahasranama: { name: 'Sahasranama', fee: 1100, img: 'offering-sahasranama-card.jpg?v=4', slots: [['morning', 'Morning', '6:00 AM'], ['evening', 'Evening', '6:00 PM']] },
-  sringar:     { name: 'Sringar',     fee: 5100, img: 'offering-sringar-card.jpg?v=4', slots: [['morning', 'Morning', '9:00 AM']] },
+  sringar:     { name: 'Sringar',     fee: 5100, img: 'offering-sringar-card.jpg?v=4', slots: [['once', '', '9:00 AM']] },
 };
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -105,6 +105,8 @@ const chosen = () => NAMES.filter(k => grid[k].size);
 const heldCache = new Map();
 // PLACEHOLDER: sample days with no places left, to show how it looks. The Ashram's booking system will give the real ones.
 const FULLY_BOOKED = { abhishekam: ['2027-01-10', '2027-01-24'], aarti: ['2027-01-08'], sahasranama: ['2027-01-21'], sringar: ['2027-01-17'] };
+const onceADay = (k) => OFFERINGS[k].slots.length === 1;   // held at one time, so there is no morning or evening to choose
+const slotName = (s) => `${s[1]} ${s[2]}`.trim();
 const isFull = (t, k) => FULLY_BOOKED[k].some(x => { const [y, m, d] = x.split('-').map(Number); return +new Date(y, m - 1, d) === t; });
 const performed = (t, k) => { if (!heldCache.has(t)) heldCache.set(t, heldOn(new Date(t))); return heldCache.get(t).includes(k); };
 const held = (t, k) => performed(t, k) && !isFull(t, k);   // performed that day, with places left
@@ -245,7 +247,7 @@ const renderCart = () => {
       <div class="mb-item-head"><h3>${icon(k)}${nameOf(k)}</h3><strong>${rupees(OFFERINGS[k].fee * count)}</strong></div>
       ${label ? `<p class="mb-item-meta mb-item-label">${label}</p>` : ''}
       ${groups.map(g => `<p class="mb-item-days">${daysShort(g.days)}</p>
-      <p class="mb-item-meta">${g.slots.map(x => `${x[1]} ${x[2]}`).join(', ')}<br>${rupees(OFFERINGS[k].fee)} × ${plural(g.days.length, 'date')}${g.slots.length > 1 ? ` × ${g.slots.length} times` : ''}</p>`).join('')}
+      <p class="mb-item-meta">${g.slots.map(slotName).join(', ')}<br>${rupees(OFFERINGS[k].fee)} × ${plural(g.days.length, 'date')}${g.slots.length > 1 ? ` × ${g.slots.length} times` : ''}</p>`).join('')}
       <div class="mb-item-acts"><button type="button" class="mb-link" data-edit="${id}" aria-label="Edit ${name}">Edit</button><button type="button" class="mb-link" data-remove="${id}" aria-label="Remove ${name}">Remove</button>${days.length > 1 ? `<button type="button" class="mb-link" data-more="${id}" aria-expanded="${open}">${open ? 'Done' : 'Remove a date'}</button>` : ''}</div>
       ${open && days.length > 1 ? `<ul class="mb-chips">${days.map(t => `<li><button type="button" class="mb-chip" data-drop="${id}" data-t="${t}" aria-label="Remove ${longDate(new Date(t))} from ${nameOf(k)}">${shortDate(new Date(t))}<span class="ic" style="--i:url('icons/x.svg');--s:11px" aria-hidden="true"></span></button></li>`).join('')}</ul>` : ''}
     </section>`;
@@ -470,7 +472,7 @@ const planner = (() => {
       // one for every date to begin with, unless its dates already have different occasions
       const own = new Set(days.map(t => notes.get(t) || '')), one = many && (p.same ?? own.size < 2);
       if (one && p.same === null) p.all = [...own][0];
-      const times = (t) => groups.find(g => g.days.includes(t)).slots.map(x => `${x[1]} ${x[2]}`).join(', ');
+      const times = (t) => groups.find(g => g.days.includes(t)).slots.map(slotName).join(', ');
       const rows = days.slice(0, most).map(t => `<div class="pr-row"><div class="pr-day"><h4>${longDate(new Date(t))}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</h4><p>${times(t)}</p></div>${one ? '' : field(`pr-${id}-${t}`, `Occasion or prayer for ${name}, ${longDate(new Date(t))}`, notes.get(t) || '', `data-add="${id}" data-t="${t}"`)}</div>`).join('');
       return `<section class="wp-card pr-card" aria-labelledby="pr-${id}-title">
         <header class="pr-head"><div><h3 id="pr-${id}-title">${icon(k, 20)}${name}</h3>${label ? `<p>${label}</p>` : ''}</div>${many ? `<label class="check pr-same"><input type="checkbox" id="pr-${id}-same" data-same="${id}"${one ? ' checked' : ''}><span>Use the same for every date<span class="visually-hidden"> of ${name}</span></span></label>` : ''}</header>
@@ -509,7 +511,7 @@ const planner = (() => {
   // bring the chosen days into view, unless they all are already
   const follow = () => { const d = marked(), w = week(); if (!d.length) return; if (d.every(t => w.includes(t))) S.day = d[0]; else moveTo(d[0]); };
   const nextHeld = (k, t) => { let d = dayAfter(new Date(t)); while (inWindow(+d) && !held(+d, k)) d = dayAfter(d); return inWindow(+d) ? +d : 0; };
-  const slotBtn = (k, t, s, words) => `<button type="button"${idle(k) ? ' disabled' : ''} class="wp-slot${will.has(`${k}|${t}|${s[0]}`) ? ' will' : ''}" data-slot="${k}|${t}|${s[0]}" aria-pressed="${has(k, t, s[0])}" aria-label="${nameOf(k)}, ${longDate(new Date(t))}, ${s[1].toLowerCase()} ${s[2]}${will.has(`${k}|${t}|${s[0]}`) ? ', shortlisted' : ''}"${words ? '' : ` title="${s[1]} ${s[2]}"`}>${ic(SLOT_ICON[s[0]], 18)}${((state) => words ? `<span>${s[1]} ${s[2]}${state}</span>` : state)(has(k, t, s[0]) ? '<small>Selected</small>' : will.has(`${k}|${t}|${s[0]}`) ? '<small>Shortlisted</small>' : '')}</button>`;
+  const slotBtn = (k, t, s, words) => `<button type="button"${idle(k) ? ' disabled' : ''} class="wp-slot${will.has(`${k}|${t}|${s[0]}`) ? ' will' : ''}" data-slot="${k}|${t}|${s[0]}" aria-pressed="${has(k, t, s[0])}" aria-label="${nameOf(k)}, ${longDate(new Date(t))}, ${slotName(s).replace(/^[ME]/, c => c.toLowerCase())}${will.has(`${k}|${t}|${s[0]}`) ? ', shortlisted' : ''}"${words ? '' : ` title="${slotName(s)}"`}>${SLOT_ICON[s[0]] ? ic(SLOT_ICON[s[0]], 18) : words ? '' : `<span class="wp-at">${s[2]}</span>`}${((state) => words ? `<span>${slotName(s)}${state}</span>` : state)(has(k, t, s[0]) ? '<small>Selected</small>' : will.has(`${k}|${t}|${s[0]}`) ? '<small>Shortlisted</small>' : '')}</button>`;
   const thumb = (k) => `<img src="assets/${OFFERINGS[k].img}" alt="" width="48" height="48">`;
 
   // ----- the quick add: what it would add, before it adds it -----
@@ -628,7 +630,7 @@ const planner = (() => {
   };
   const quietHint = ({ days, list, nothing, ready, single }) => {
     const says = [safe(aside), !days.length && FAMILY[S.when] ? familyHint() : '', repeating() && S.times && moves() ? (FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : tithi() ? 'Later years use the same tithi.' : 'Later years use the same days of the lunar calendar.') : '',
-      saved ? `Saved as ${safe(saved)} in My special days.` : ready && !list.length ? nothing : [days.length > 1 && S.offers.size && partly(days) ? available(days) : list.length ? someOnly(days) : '', ready && single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : ''].filter(Boolean).join(' ')].filter(Boolean);
+      saved ? `Saved as ${safe(saved)} in My special days.` : ready && !list.length ? nothing : [days.length > 1 && S.offers.size && partly(days) ? available(days) : list.length ? someOnly(days) : '', ready && single.length ? onceSays(single) : ''].filter(Boolean).join(' ')].filter(Boolean);
     return says.length ? `<p class="field-hint">${says.join(' ')}</p>` : '';
   };
   const renderSentence = (days) => {
@@ -654,7 +656,7 @@ const planner = (() => {
     const note = period && S.from ? ['', `to ${full(endOf(S.from))}`] : tithi() ? [',', tithi().name] : false;
     const text = { offers: ['', ''], kind: ['', ''], when: !DATES.includes(S.kind) && ['', ''], who: !$('wpWhoField').hidden && ['', ''], dates: LUNAR.includes(S.when) && [',', 'on'],
       from: asked && !$('wpFromField').hidden && (S.kind === 'range' ? ['', ''] : period ? ['', 'from'] : [',', several ? 'from' : 'on']), to: several && ['', 'to'], note,
-      time: (S.time || days.length > 0) && [',', ''], every: S.time && can.length > 0 && [',', ''], times: repeating() && S.time && ['', 'for the next'] };
+      time: S.time !== 'once' && (S.time || days.length > 0) && [',', ''], every: S.time && can.length > 0 && [',', ''], times: repeating() && S.time && ['', 'for the next'] };
     let before = null, last = '';
     PARTS.forEach(([p, id]) => {
       const x = part(p), t = text[p]; x.hidden = !t; if (!t) return;
@@ -680,16 +682,16 @@ const planner = (() => {
     const on = days.length === 1 ? NAMES.filter(k => S.offers.has(k) && held(days[0], k)) : [];
     return !on.length || on.length === S.offers.size ? '' : `${[...S.offers].map(k => whyNot(days[0], k)).filter(Boolean).join(' ')} Only ${andList(on.map(nameOf))} will be added.${nextSays(days[0])}`;
   };
+  const onceSays = (ks) => ks.map(k => `${nameOf(k)} is held once a day, at ${OFFERINGS[k].slots[0][2]}.`).join(' ');
   const fitChoices = () => {
-    const names = andList([...S.offers].map(nameOf)), are = S.offers.size > 1 ? 'are' : 'is', limited = [...S.offers].some(k => !DAILY.includes(k));
+    const names = andList([...S.offers].map(nameOf)), limited = [...S.offers].some(k => !DAILY.includes(k));
     ['wpFrom', 'wpTo'].forEach(id => { $(id).allow = isOpen; $(id).dataset.rule = !limited ? '' : S.offers.size > 1 ? `Open days have ${S.offers.size === 2 ? 'both' : `all ${['three', 'four'][S.offers.size - 3]}`} offerings.` : 'Crossed-out days aren’t available.';
       $(id).reason = (t) => t < +today ? 'This day has passed.' : id === 'wpTo' && S.from && t < S.from ? 'That is before your first day.' : t > +lastStart ? `Bookings are open until ${longDate(lastStart)}.` : [...S.offers].map(k => whyNot(t, k)).filter(Boolean).join(' '); });
     $('wpJump').reason = (t) => t < +today ? 'This day has passed.' : '';
-    // times: with morning offerings only, there is nothing to choose
-    const morning = S.offers.size > 0 && [...S.offers].every(k => OFFERINGS[k].slots.length === 1);
-    [...$('wpTime').options].forEach(o => { o.disabled = morning && ['evening', 'both'].includes(o.value); if (o.disabled) { o.dataset.note = 'Not held'; o.dataset.why = `${names} ${are} held in the morning only.`; } else { delete o.dataset.note; delete o.dataset.why; } });
-    if (morning && S.time && S.time !== 'morning') aside = `${aside} ${names} ${are} held in the morning only.`.trim();
-    if (morning && (S.time || fillDays().length)) S.time = 'morning';
+    // time: nothing to choose when every offering chosen is held once a day
+    if (S.offers.size && [...S.offers].every(onceADay)) { if (['evening', 'both'].includes(S.time)) aside = `${aside} ${onceSays([...S.offers])}`.trim(); S.time = 'once'; }
+    else if (S.time === 'once') S.time = '';
+    $('wpTimeField').hidden = S.time === 'once';
     if (S.kind !== 'festival' && S.kind !== 'lunar') return;
     [...$('wpWhen').options].forEach(o => {
       if (!o.value) return;
@@ -747,15 +749,15 @@ const planner = (() => {
     const ready = S.offers.size && days.length && S.time && !(repeating() && !S.times), someHeld = [...S.offers].some(k => days.some(t => held(t, k)));
     const nothing = someHeld ? `${days.length > 1 ? 'These dates are' : 'This date is'} already in your plan.` : `${days.length === 1 ? [...S.offers].map(k => whyNot(days[0], k)).join(' ') : `${andList([...S.offers].map(nameOf))} ${S.offers.size > 1 ? 'aren’t' : 'isn’t'} available on these dates.`}${days.length === 1 ? nextSays(days[0]) : ''}`;
     $('wpAdd').innerHTML = list.length ? `Add ${list.length} · ${rupees(cost)}` : ready && someHeld ? `${ic('check', 15)}Added` : 'Add';
-    block($('wpAdd'), list.length ? '' : !S.offers.size ? 'Choose an offering first.' : !days.length ? (LUNAR.includes(S.when) || DATES.includes(S.kind) || S.when ? 'Choose your dates first.' : KINDS[S.kind][2]) : !S.time ? 'Choose a time first.' : repeating() && !S.times ? `Choose how many ${S.every}s it recurs for first.` : `${nothing} Change the ${someHeld ? 'offering, dates or time to add more' : 'dates or the offering'}.`);
-    const proceed = stage || chosen().length ? '' : list.length ? 'Your dates aren’t in the plan yet. Choose Add first.' : 'Choose a date and time first.';
+    block($('wpAdd'), list.length ? '' : !S.offers.size ? 'Choose an offering first.' : !days.length ? (LUNAR.includes(S.when) || DATES.includes(S.kind) || S.when ? 'Choose your dates first.' : KINDS[S.kind][2]) : !S.time ? 'Choose a time first.' : repeating() && !S.times ? `Choose how many ${S.every}s it recurs for first.` : `${nothing} Change the ${someHeld ? `offering${S.time === 'once' ? ' or dates' : ', dates or time'} to add more` : 'dates or the offering'}.`);
+    const proceed = stage || chosen().length ? '' : list.length ? 'Your dates aren’t in the plan yet. Choose Add first.' : S.time === 'once' ? 'Choose a date first.' : 'Choose a date and time first.';
     [next, document.querySelector('.mo-pay')].forEach(b => block(b, proceed));
-    const single = [...S.offers].filter(k => S.time && S.time !== 'morning' && OFFERINGS[k].slots.length === 1);
+    const single = [...S.offers].filter(k => ['evening', 'both'].includes(S.time) && onceADay(k));
     $('wpHint').innerHTML = (FESTIVALS[S.when] && !festivalDates(S.when) ? `<div class="mb-tbc"><span class="mb-tag">Placeholder</span><p>${FESTIVALS[S.when]} dates are to be confirmed by the Ashram. Until then, enter them yourself.</p></div>` : '')
       + (sn ? quietHint({ days, list, nothing, ready, single }) : `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (S.when === 'range' ? 'Choose a date, or the first and last day of a range.' : two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${listed.length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
         : [days.length > 1 && [...S.offers].some(k => openDays(k, days).length) && (!LUNAR.includes(S.when) || partly(days)) ? available(days, `, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`) : `<b>${LUNAR.includes(S.when) && days.length > 1 ? `${days.length} ${S.when} days chosen` : days.length === 1 ? longDate(new Date(days[0])) : `${plural(days.length, 'day')}, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`}.</b>`,
           tithi() ? `${tithi().name}.` : '', !moves() && rangeDays().length > 7 && repeating() ? `More than a week long, so ${units().length > 1 ? 'they can recur by month or year' : 'they can recur by year'}.` : '', S.time && repeating() && !S.times ? `Now choose how many ${S.every}s it recurs for.` : repeating() && S.times && moves() ? (tithi() ? 'Later years use the same tithi.' : FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : 'Later years use the same days of the lunar calendar.') : '',
-          saved ? `Saved as ${safe(saved)} in My special days.` : !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing : someOnly(days) ? someOnly(days) : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : '', safe(aside)].join(' ')}</p>`);
+          saved ? `Saved as ${safe(saved)} in My special days.` : !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing : someOnly(days) ? someOnly(days) : single.length ? onceSays(single) : '', safe(aside)].join(' ')}</p>`);
     if (sn) renderSentence(days);
   };
   // once added, the choices clear and this takes their place, until a new offering is begun
@@ -901,7 +903,7 @@ const planner = (() => {
     if (stage) setStage(0);
     Object.assign(S, { kind: 'range', when: 'range', from: t.dates[0], to: 0, who: '', repeat: false, every: '', times: 0, tithi: t, many: false }); S.picked.clear();
     follow(); render(); say(`${t.name}, ${longDate(new Date(t.dates[0]))}, is in the form.`);
-    goTo(el, S.offers.size ? $('wpTime') : sn ? $('snOffers') : el.querySelector('.wp-offer'));
+    goTo(el, S.time === 'once' ? $('wpAdd') : S.offers.size ? $('wpTime') : sn ? $('snOffers') : el.querySelector('.wp-offer'));
   };
   // from My special days (make-offering.html?day=its id): that day is chosen, ready for an offering and a time
   const useDay = (id) => {
