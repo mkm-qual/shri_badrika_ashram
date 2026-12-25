@@ -103,7 +103,13 @@ const newAdd = (k, label, id = `a${++addCount}`) => { if (!adds.has(id)) adds.se
 const opened = new Set();   // additions whose dates are listed one by one
 const chosen = () => NAMES.filter(k => grid[k].size);
 const heldCache = new Map();
-const held = (t, k) => { if (!heldCache.has(t)) heldCache.set(t, heldOn(new Date(t))); return heldCache.get(t).includes(k); };
+// PLACEHOLDER: sample days with no places left, to show how it looks. The Ashram's booking system will give the real ones.
+const FULLY_BOOKED = { abhishekam: ['2027-01-10', '2027-01-24'], aarti: ['2027-01-08'], sahasranama: ['2027-01-21'], sringar: ['2027-01-17'] };
+const isFull = (t, k) => FULLY_BOOKED[k].some(x => { const [y, m, d] = x.split('-').map(Number); return +new Date(y, m - 1, d) === t; });
+const performed = (t, k) => { if (!heldCache.has(t)) heldCache.set(t, heldOn(new Date(t))); return heldCache.get(t).includes(k); };
+const held = (t, k) => performed(t, k) && !isFull(t, k);   // performed that day, with places left
+const HELD_ON = { sringar: 'It is held on Sundays, Ekadashi and Purnima.' };
+const whyNot = (t, k) => !performed(t, k) ? `${nameOf(k)} isn’t held on this day.${HELD_ON[k] ? ` ${HELD_ON[k]}` : ''}` : isFull(t, k) ? `${nameOf(k)} is fully booked on this day.` : '';
 const inWindow = (t) => t >= +today && t <= +lastDay;
 const sorted = (set) => [...set].sort((a, b) => a - b);
 const daysOf = (k) => sorted(grid[k].keys());
@@ -274,14 +280,15 @@ $('sumList').addEventListener('click', (e) => {
 // They are marked aria-disabled rather than disabled, because a disabled button can't be hovered or focused.
 const tip = document.createElement('div');
 tip.className = 'why-tip'; tip.id = 'whyTip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+if ('popover' in tip) tip.popover = 'manual';   // so it can sit above an open calendar or list
 document.body.append(tip);
 const block = (b, why) => {
   if (why) { b.dataset.why = why; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'whyTip'); }
   else { delete b.dataset.why; b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
 };
-const hideTip = () => { tip.hidden = true; };
+const hideTip = () => { if (tip.popover && tip.matches(':popover-open')) tip.hidePopover(); tip.hidden = true; };
 const showTip = (b) => {
-  tip.textContent = b.dataset.why; tip.hidden = false;
+  hideTip(); tip.textContent = b.dataset.why; tip.hidden = false; if (tip.popover) tip.showPopover();
   const at = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, below = at.top - h - 10 < 80;   // clear of the header
   tip.style.left = `${Math.max(12, Math.min(document.documentElement.clientWidth - w - 12, at.left + at.width / 2 - w / 2))}px`;
   tip.style.top = `${below ? at.bottom + 10 : at.top - h - 10}px`;
@@ -405,6 +412,11 @@ const planner = (() => {
         <div id="wpHint"></div>
         </div>
       </div>
+      <div class="wp-done" id="wpDone" hidden>
+        <h3 id="wpDoneTitle" tabindex="-1">${ic('check', 20)}Added</h3>
+        <div id="wpDoneSays"></div>
+        <div class="wp-done-acts"><button type="button" class="btn btn-secondary" id="wpNew">Make new offering</button><button type="submit" class="btn btn-secondary" id="wpGo"><span>${PROCEED}</span>${ic('chevron-right', 13)}</button></div>
+      </div>
       <div class="wp-nav">
         <button type="button" class="mo-cal-month wp-fold" id="wpFold" aria-expanded="true" aria-controls="wpGrid"><span id="wpSee">See your selection on calendar</span><span id="wpTitle7"><span class="visually-hidden">Calendar, </span><span id="wpTitleDates" aria-live="polite"></span></span><span class="wp-fold-cta">${ic('calendar', 16)}${ic('chevron-down', 14)}</span></button>
         <div class="wp-jump"><label class="visually-hidden" for="wpJump">Show another week</label><div class="input"><input type="date" id="wpJump" data-empty="Go to date" min="${toField(+today)}" max="${toField(+lastDay)}"></div></div>
@@ -423,7 +435,7 @@ const planner = (() => {
   pr.className = 'mo-step'; pr.id = 'prayers'; pr.setAttribute('aria-labelledby', 'prTitle');
   pr.innerHTML = `<button type="button" class="mb-link pr-back" id="prBack">${ic('arrow-left', 15)}Back to dates</button>
     <header class="mo-step-head"><div><h2 id="prTitle" tabindex="-1">Occasion or prayer</h2><p>Optional</p></div></header>
-    <div class="wp-card pr-card"><label class="check pr-same" id="prSameRow"><input type="checkbox" id="prSame"><span>Use the same for every date</span></label><div id="prList"></div></div>`;
+    <div id="prList"></div>`;
   el.after(pr);
   // the calendar folds away under its title; anything that points into it opens it again
   const fold = (shut) => {
@@ -445,21 +457,26 @@ const planner = (() => {
     if (marked().length) follow(); else if (booked.length && !week().some(t => booked.includes(t))) moveTo(booked[0]);
     render(); $('wpFold').focus({ preventScroll: true });
   });
-  const notes = new Map();   // day → its occasion or prayer
-  let stage = 0, same = null, all = '', most = 14;   // same: null until chosen; most: how many dates are listed
+  // each addition keeps its own occasions. notes: day → its occasion or prayer; same: null until chosen; most: how many dates are listed
+  const prayers = new Map(), prayersOf = (id) => { if (!prayers.has(id)) prayers.set(id, { notes: new Map(), same: null, all: '', most: 14 }); return prayers.get(id); };
+  let stage = 0;
   const safe = (x) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const field = (id, label, value) => `<div class="field"><label class="visually-hidden" for="${id}">${label}</label><div class="input area"><textarea id="${id}" rows="1" placeholder="A birthday, in memory of someone, or a prayer">${safe(value)}</textarea></div></div>`;
+  const field = (id, label, value, data = '') => `<div class="field"><label class="visually-hidden" for="${id}">${label}</label><div class="input area"><textarea id="${id}" ${data} rows="1" placeholder="A birthday, in memory of someone, or a prayer">${safe(value)}</textarea></div></div>`;
+  // one card for each addition, as in the cart, in the order their dates come
   const renderPrayers = () => {
-    const days = sorted(new Set(NAMES.flatMap(k => [...grid[k].keys()])));
-    if (days.length < 2) { if (same && all && days.length && !notes.get(days[0])) notes.set(days[0], all); same = null; }
-    // one for every date to begin with, unless dates already have different occasions (a birthday, a festival)
-    const own = new Set(days.map(t => notes.get(t) || '')), one = days.length > 1 && (same ?? own.size < 2), listed = days.slice(0, most);
-    if (one && same === null) all = [...own][0];
-    $('prSameRow').hidden = days.length < 2; $('prSame').checked = one;
-    const what = (t) => NAMES.filter(k => grid[k].has(t)).map(k => `<li>${icon(k, 16)}<span>${nameOf(k)}<small>${OFFERINGS[k].slots.filter(x => has(k, t, x[0])).map(x => x[2]).join(', ')}</small></span></li>`).join('');
-    const rows = listed.map(t => `<div class="pr-row"><div class="pr-day"><h3>${longDate(new Date(t))}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</h3><ul>${what(t)}</ul></div>${one ? '' : field(`pr-${t}`, `Occasion or prayer for ${longDate(new Date(t))}`, notes.get(t) || '')}</div>`).join('');
-    $('prList').innerHTML = (one ? `<div class="pr-all">${field('pr-all', 'Occasion or prayer for every date', all)}</div>` : '') + rows + (days.length > most ? `<div class="pr-more"><span>Showing ${most} of ${days.length} dates</span><button type="button" class="mb-link" id="prMore">Show ${Math.min(30, days.length - most)} more</button></div>` : '');
-    $('prList').classList.toggle('same', one);
+    $('prList').innerHTML = additions().sort((a, b) => a.days[0] - b.days[0]).map(({ id, k, label, groups, days }) => {
+      const p = prayersOf(id), { notes, most } = p, name = nameOf(k), many = days.length > 1;
+      if (!many) { if (p.same && p.all && !notes.get(days[0])) notes.set(days[0], p.all); p.same = null; }
+      // one for every date to begin with, unless its dates already have different occasions
+      const own = new Set(days.map(t => notes.get(t) || '')), one = many && (p.same ?? own.size < 2);
+      if (one && p.same === null) p.all = [...own][0];
+      const times = (t) => groups.find(g => g.days.includes(t)).slots.map(x => `${x[1]} ${x[2]}`).join(', ');
+      const rows = days.slice(0, most).map(t => `<div class="pr-row"><div class="pr-day"><h4>${longDate(new Date(t))}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</h4><p>${times(t)}</p></div>${one ? '' : field(`pr-${id}-${t}`, `Occasion or prayer for ${name}, ${longDate(new Date(t))}`, notes.get(t) || '', `data-add="${id}" data-t="${t}"`)}</div>`).join('');
+      return `<section class="wp-card pr-card" aria-labelledby="pr-${id}-title">
+        <header class="pr-head"><div><h3 id="pr-${id}-title">${icon(k, 20)}${name}</h3>${label ? `<p>${label}</p>` : ''}</div>${many ? `<label class="check pr-same"><input type="checkbox" id="pr-${id}-same" data-same="${id}"${one ? ' checked' : ''}><span>Use the same for every date<span class="visually-hidden"> of ${name}</span></span></label>` : ''}</header>
+        <div class="pr-list${one ? ' same' : ''}">${one ? `<div class="pr-all">${field(`pr-${id}-all`, `Occasion or prayer for every date of ${name}`, p.all, `data-add="${id}"`)}</div>` : ''}${rows}${days.length > most ? `<div class="pr-more"><span>Showing ${most} of ${days.length} dates</span><button type="button" class="mb-link" id="pr-${id}-more" data-list="${id}">Show ${Math.min(30, days.length - most)} more</button></div>` : ''}</div>
+      </section>`;
+    }).join('');
   };
   const setStage = (to, push = true) => {
     stage = to; render();
@@ -468,14 +485,14 @@ const planner = (() => {
     scrollTo({ top: 0, behavior: 'instant' });
     if (stage) $('prTitle').focus({ preventScroll: true });
   };
-  pr.addEventListener('input', (e) => { if (e.target.id === 'pr-all') { all = e.target.value; same = true; } else if (/^pr-\d+$/.test(e.target.id)) { notes.set(Number(e.target.id.slice(3)), e.target.value); same = false; } });
-  $('prSame').addEventListener('change', (e) => {
-    const days = sorted(new Set(NAMES.flatMap(k => [...grid[k].keys()])));
-    same = e.target.checked;
-    if (same) all = all || days.map(t => notes.get(t)).find(Boolean) || '';   // each date's own words are kept, in case this is switched off again
-    render(); $('prSame').focus();
+  pr.addEventListener('input', (e) => { const d = e.target.dataset; if (!d.add) return; const p = prayersOf(d.add); if (d.t) { p.notes.set(+d.t, e.target.value); p.same = false; } else { p.all = e.target.value; p.same = true; } });
+  pr.addEventListener('change', (e) => {
+    const id = e.target.dataset.same; if (!id) return;
+    const p = prayersOf(id); p.same = e.target.checked;
+    if (p.same) p.all = p.all || additions().find(a => a.id === id).days.map(t => p.notes.get(t)).find(Boolean) || '';   // each date's own words are kept, in case this is switched off again
+    render(); $(e.target.id).focus({ preventScroll: true });
   });
-  pr.addEventListener('click', (e) => { if (e.target.id === 'prMore') { most += 30; render(); $('prMore')?.focus({ preventScroll: true }); } });
+  pr.addEventListener('click', (e) => { const id = e.target.dataset.list; if (!id) return; prayersOf(id).most += 30; render(); $(e.target.id)?.focus({ preventScroll: true }); });
   $('prBack').addEventListener('click', () => setStage(0));
   history.replaceState({ stage: 0 }, '');
   addEventListener('popstate', (e) => { if (e.state && 'stage' in e.state) setStage(chosen().length ? e.state.stage : 0, false); });
@@ -601,9 +618,17 @@ const planner = (() => {
     if (on) $('snFoot').append($('wpAdd'), $('wpHint')); else { el.querySelector('.wp-when').append($('wpHint')); placeAdd(); }
     PARTS.forEach(([, id]) => id && $(id).repaint?.());
   };
+  // the dates each chosen offering is available on, within the days chosen: "10 Abhishekam dates available"
+  const openDays = (k, days) => days.filter(t => held(t, k));
+  const partly = (days) => [...S.offers].some(k => openDays(k, days).length < days.length);
+  const available = (days, span = '') => {
+    const each = NAMES.filter(k => S.offers.has(k)).map(k => [k, openDays(k, days)]), only = each.length === 1 && partly(days) && each[0][1].length <= 20 ? each[0][1] : [];   // a longer list is easier to read on the calendar
+    if (!each.some(([, d]) => d.length)) return '';
+    return `<b>${andList(each.map(([k, d]) => d.length ? plural(d.length, `${nameOf(k)} date`) : `no ${nameOf(k)} dates`))} available${span}.</b>${only.length ? ` ${daysLine(only, 20)}.` : ''}`;
+  };
   const quietHint = ({ days, list, nothing, ready, single }) => {
     const says = [safe(aside), !days.length && FAMILY[S.when] ? familyHint() : '', repeating() && S.times && moves() ? (FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : tithi() ? 'Later years use the same tithi.' : 'Later years use the same days of the lunar calendar.') : '',
-      saved ? `Saved as ${safe(saved)} in My special days.` : ready && !list.length ? nothing : ready && single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : ready && [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].filter(Boolean);
+      saved ? `Saved as ${safe(saved)} in My special days.` : ready && !list.length ? nothing : [days.length > 1 && S.offers.size && partly(days) ? available(days) : list.length ? someOnly(days) : '', ready && single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : ''].filter(Boolean).join(' ')].filter(Boolean);
     return says.length ? `<p class="field-hint">${says.join(' ')}</p>` : '';
   };
   const renderSentence = (days) => {
@@ -645,6 +670,37 @@ const planner = (() => {
     const at = PARTS.findIndex(([, x]) => x === id), to = PARTS.slice(at + 1).find(([p, x]) => x && !part(p).hidden && !$(x).value);
     if (to) { $(to[1]).focus({ preventScroll: true }); document.activeElement.click(); }
   };
+  // ----- only what can be booked is open: the days, times, festivals and special days of the offerings chosen -----
+  const DAILY = NAMES.filter(k => Array.from({ length: 28 }, (_, i) => +dayAfter(today, i)).every(t => performed(t, k)));
+  const isOpen = (t) => [...S.offers].every(k => held(t, k));   // every offering chosen is available that day
+  const nextOpen = (t) => { let d = dayAfter(new Date(t)); while (inWindow(+d) && !isOpen(+d)) d = dayAfter(d); return inWindow(+d) ? +d : 0; };
+  const nextSays = (t) => { const n = nextOpen(t); return !n ? '' : S.offers.size > 1 ? ` ${S.offers.size === 2 ? 'Both' : `All ${['three', 'four'][S.offers.size - 3]}`} are next available on ${longDate(new Date(n))}.` : ` The next is ${longDate(new Date(n))}.`; };
+  // one day chosen, and only some of the offerings are available on it
+  const someOnly = (days) => {
+    const on = days.length === 1 ? NAMES.filter(k => S.offers.has(k) && held(days[0], k)) : [];
+    return !on.length || on.length === S.offers.size ? '' : `${[...S.offers].map(k => whyNot(days[0], k)).filter(Boolean).join(' ')} Only ${andList(on.map(nameOf))} will be added.${nextSays(days[0])}`;
+  };
+  const fitChoices = () => {
+    const names = andList([...S.offers].map(nameOf)), are = S.offers.size > 1 ? 'are' : 'is', limited = [...S.offers].some(k => !DAILY.includes(k));
+    ['wpFrom', 'wpTo'].forEach(id => { $(id).allow = isOpen; $(id).dataset.rule = !limited ? '' : S.offers.size > 1 ? `Open days have ${S.offers.size === 2 ? 'both' : `all ${['three', 'four'][S.offers.size - 3]}`} offerings.` : 'Crossed-out days aren’t available.';
+      $(id).reason = (t) => t < +today ? 'This day has passed.' : id === 'wpTo' && S.from && t < S.from ? 'That is before your first day.' : t > +lastStart ? `Bookings are open until ${longDate(lastStart)}.` : [...S.offers].map(k => whyNot(t, k)).filter(Boolean).join(' '); });
+    $('wpJump').reason = (t) => t < +today ? 'This day has passed.' : '';
+    // times: with morning offerings only, there is nothing to choose
+    const morning = S.offers.size > 0 && [...S.offers].every(k => OFFERINGS[k].slots.length === 1);
+    [...$('wpTime').options].forEach(o => { o.disabled = morning && ['evening', 'both'].includes(o.value); if (o.disabled) { o.dataset.note = 'Not held'; o.dataset.why = `${names} ${are} held in the morning only.`; } else { delete o.dataset.note; delete o.dataset.why; } });
+    if (morning && S.time && S.time !== 'morning') aside = `${aside} ${names} ${are} held in the morning only.`.trim();
+    if (morning && (S.time || fillDays().length)) S.time = 'morning';
+    if (S.kind !== 'festival' && S.kind !== 'lunar') return;
+    [...$('wpWhen').options].forEach(o => {
+      if (!o.value) return;
+      const f = FESTIVALS[o.value] && festivalDates(o.value), own = myDays().find(d => `my-${d.id}` === o.value);
+      const on = f ? span(f.from, f.to) : own ? [nextMine(own)] : LUNAR.includes(o.value) ? [...SPECIAL].filter(([t, x]) => x === o.value && t >= +today && t <= +lastStart).map(([t]) => t) : [];
+      o.dataset.plain ??= o.dataset.note || '';
+      o.disabled = on.length > 0 && !on.some(isOpen); const note = o.disabled ? 'Not available' : o.dataset.plain;
+      if (o.disabled) o.dataset.why = on.length === 1 ? `${longDate(new Date(on[0]))}: ${[...S.offers].map(k => whyNot(on[0], k)).filter(Boolean).join(' ')}` : `${names} ${S.offers.size > 1 ? 'aren’t available together' : 'isn’t available'} on any of these days.`; else delete o.dataset.why;
+      if (note) o.dataset.note = note; else delete o.dataset.note;
+    });
+  };
   const renderFill = () => {
     el.querySelectorAll('[data-offer]').forEach(b => b.setAttribute('aria-pressed', S.offers.has(b.dataset.offer)));
     el.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === S.kind));
@@ -654,6 +710,7 @@ const planner = (() => {
       $('wpWhenLabel').textContent = KINDS[S.kind][1]; $('wpWhen').dataset.kind = S.kind;
       $('wpWhen').innerHTML = `<option value="">Choose</option>${S.kind === 'festival' ? festivalOptions() : S.kind === 'lunar' ? lunarOptions() : OCCASIONS[S.kind].map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}`;
     }
+    fitChoices();
     const pickWho = S.when === 'dependent' && family.length > 0;
     $('wpWhoField').hidden = !pickWho; el.querySelector('.wp-row').classList.toggle('has-who', pickWho);
     if (pickWho && !$('wpWho').options.length) $('wpWho').innerHTML = `<option value="">Choose</option>${family.map(d => `<option value="${safe(d.id)}">${safe(d.name)}${d.relation ? ` (${safe(d.relation)})` : ''}</option>`).join('')}`;
@@ -679,29 +736,36 @@ const planner = (() => {
     }
     const lunar = LUNAR.includes(S.when), dates = $('wpDates');
     $('wpDatesField').hidden = !lunar;
-    if (lunar && dates.dataset.kind !== S.when) {
-      dates.dataset.kind = S.when;
-      dates.innerHTML = lunarDays().map(t => `<option value="${t}">${shortDate(new Date(t))} ${new Date(t).getFullYear()}</option>`).join('');
+    const listed = lunar ? lunarDays().filter(t => isOpen(t) || S.picked.has(t)) : [], key = S.when + listed.join();
+    if (lunar && dates.dataset.kind !== key) {
+      dates.dataset.kind = key;
+      dates.innerHTML = listed.map(t => `<option value="${t}">${shortDate(new Date(t))} ${new Date(t).getFullYear()}</option>`).join('');
     }
     [...dates.options].forEach(o => { o.selected = S.picked.has(+o.value); }); dates.repaint?.();
     const list = fillList(), cost = list.reduce((n, [k]) => n + OFFERINGS[k].fee, 0), days = fillDays();
     // ready but nothing left to add: either it is all in the plan, or the offering isn't held on those days
     const ready = S.offers.size && days.length && S.time && !(repeating() && !S.times), someHeld = [...S.offers].some(k => days.some(t => held(t, k)));
-    const nothing = someHeld ? `${days.length > 1 ? 'These dates are' : 'This date is'} already in your plan.` : `${andList([...S.offers].map(nameOf))} ${S.offers.size > 1 ? 'aren’t' : 'isn’t'} held on ${days.length > 1 ? 'these dates' : 'this date'}.`;
-    // once added, say which of the chosen dates an offering isn't held on
-    const leftOut = !someHeld ? '' : [...S.offers].map(k => [k, days.filter(t => !held(t, k))]).filter(([, d]) => d.length)
-      .map(([k, d]) => ` ${nameOf(k)} isn’t available on ${d.length > 7 ? `${d.length} of them` : daysLine(d)}, so ${d.length > 1 ? 'those were' : 'that was'} left out.`).join('');
+    const nothing = someHeld ? `${days.length > 1 ? 'These dates are' : 'This date is'} already in your plan.` : `${days.length === 1 ? [...S.offers].map(k => whyNot(days[0], k)).join(' ') : `${andList([...S.offers].map(nameOf))} ${S.offers.size > 1 ? 'aren’t' : 'isn’t'} available on these dates.`}${days.length === 1 ? nextSays(days[0]) : ''}`;
     $('wpAdd').innerHTML = list.length ? `Add ${list.length} · ${rupees(cost)}` : ready && someHeld ? `${ic('check', 15)}Added` : 'Add';
     block($('wpAdd'), list.length ? '' : !S.offers.size ? 'Choose an offering first.' : !days.length ? (LUNAR.includes(S.when) || DATES.includes(S.kind) || S.when ? 'Choose your dates first.' : KINDS[S.kind][2]) : !S.time ? 'Choose a time first.' : repeating() && !S.times ? `Choose how many ${S.every}s it recurs for first.` : `${nothing} Change the ${someHeld ? 'offering, dates or time to add more' : 'dates or the offering'}.`);
     const proceed = stage || chosen().length ? '' : list.length ? 'Your dates aren’t in the plan yet. Choose Add first.' : 'Choose a date and time first.';
     [next, document.querySelector('.mo-pay')].forEach(b => block(b, proceed));
     const single = [...S.offers].filter(k => S.time && S.time !== 'morning' && OFFERINGS[k].slots.length === 1);
     $('wpHint').innerHTML = (FESTIVALS[S.when] && !festivalDates(S.when) ? `<div class="mb-tbc"><span class="mb-tag">Placeholder</span><p>${FESTIVALS[S.when]} dates are to be confirmed by the Ashram. Until then, enter them yourself.</p></div>` : '')
-      + (sn ? quietHint({ days, list, nothing: nothing + leftOut, ready, single }) : `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (S.when === 'range' ? 'Choose a date, or the first and last day of a range.' : two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${lunarDays().length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
-        : [`<b>${LUNAR.includes(S.when) && days.length > 1 ? `${days.length} ${S.when} days chosen` : days.length === 1 ? longDate(new Date(days[0])) : `${plural(days.length, 'day')}, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`}.</b>`,
+      + (sn ? quietHint({ days, list, nothing, ready, single }) : `<p class="field-hint">${!S.when ? KINDS[S.kind][2] : !days.length ? (S.when === 'range' ? 'Choose a date, or the first and last day of a range.' : two() ? 'Choose the first and last day.' : LUNAR.includes(S.when) ? `<b>${listed.length} ${S.when} days in the next 12 months.</b> Choose your dates.` : PERIOD.includes(S.kind) ? `Choose the day your ${S.kind} starts.` : familyHint() || 'Choose the date.')
+        : [days.length > 1 && [...S.offers].some(k => openDays(k, days).length) && (!LUNAR.includes(S.when) || partly(days)) ? available(days, `, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`) : `<b>${LUNAR.includes(S.when) && days.length > 1 ? `${days.length} ${S.when} days chosen` : days.length === 1 ? longDate(new Date(days[0])) : `${plural(days.length, 'day')}, ${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`}.</b>`,
           tithi() ? `${tithi().name}.` : '', !moves() && rangeDays().length > 7 && repeating() ? `More than a week long, so ${units().length > 1 ? 'they can recur by month or year' : 'they can recur by year'}.` : '', S.time && repeating() && !S.times ? `Now choose how many ${S.every}s it recurs for.` : repeating() && S.times && moves() ? (tithi() ? 'Later years use the same tithi.' : FESTIVALS[S.when] ? 'Later years use the festival’s own dates.' : 'Later years use the same days of the lunar calendar.') : '',
-          saved ? `Saved as ${safe(saved)} in My special days.` : !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing + leftOut : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : [...S.offers].some(k => days.some(t => !held(t, k))) ? 'Days an offering isn’t held are left out.' : ''].join(' ')}</p>`);
+          saved ? `Saved as ${safe(saved)} in My special days.` : !S.time ? 'Now choose a time.' : repeating() && !S.times ? '' : !S.offers.size ? 'Now choose one or more offerings above.' : !list.length ? nothing : someOnly(days) ? someOnly(days) : single.length ? `${andList(single.map(nameOf))} ${single.length > 1 ? 'are' : 'is'} held in the morning only.` : '', safe(aside)].join(' ')}</p>`);
     if (sn) renderSentence(days);
+  };
+  // once added, the choices clear and this takes their place, until a new offering is begun
+  let done = null;   // { ids: what was just added, note: how many of the days chosen it was available on }
+  const reset = () => { S.offers.clear(); S.picked.clear(); S.chosen = false; S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; S.tithi = null; };
+  const renderDone = () => {
+    const mineNow = done ? additions().filter(a => done.ids.includes(a.id)) : [];
+    if (!mineNow.length) done = null;   // all of it was removed again
+    el.classList.toggle('added', !!done); el.querySelector('.wp-fill').hidden = !!done; $('wpDone').hidden = !done;
+    if (done) $('wpDoneSays').innerHTML = `${mineNow.map(a => `<p><b>${nameOf(a.k)}</b> ${a.days.length > 7 ? plural(a.days.length, 'date') : daysLine(a.days)}</p>`).join('')}${done.note || saved ? `<p class="field-hint">${[done.note, saved && `Saved as ${safe(saved)} in My special days.`].filter(Boolean).join(' ')}</p>` : ''}`;
   };
   const add = () => {
     const list = fillList(); if (!list.length) return;
@@ -710,8 +774,10 @@ const planner = (() => {
     const label = safe({ range: tithi() ? [tithi().name, again.replace('R', 'r')].filter(Boolean).join(', ') : again, week: 'One week', month: 'One month', year: 'One year' }[S.kind] ?? ([LUNAR.includes(S.when) ? S.when : occasionName(), again.replace('R', 'r')].filter(Boolean).join(', '))), ids = {};
     list.forEach(([k, t, s]) => put(k, t, s, ids[k] ??= newAdd(k, label)));
     // a birthday or festival added here is already the occasion for those dates
-    if (FAMILY[S.when] || FESTIVALS[S.when] || tithi() || mine()) { const name = mine()?.name || tithi()?.name || occasionName(); list.forEach(([, t]) => { if (!notes.get(t)) notes.set(t, name); }); }
+    if (FAMILY[S.when] || FESTIVALS[S.when] || tithi() || mine()) { const name = mine()?.name || tithi()?.name || occasionName(); list.forEach(([k, t]) => prayersOf(ids[k]).notes.set(t, name)); }
     moveTo(Math.min(...list.map(x => x[1])));
+    const days = fillDays();
+    done = { ids: Object.values(ids), note: days.length > 1 && partly(days) ? `${andList(NAMES.filter(k => S.offers.has(k) && openDays(k, days).length < days.length).map(k => `${nameOf(k)} was available on ${openDays(k, days).length}`))} of the ${days.length} days you chose.` : '' };
     say(`Added ${plural(list.length, 'booking')}.`);
   };
 
@@ -723,7 +789,7 @@ const planner = (() => {
     if (!box?.showModal || S.when !== 'range' || rangeDays().length !== 1) return false;
     const t = tithi(), at = S.from, key = t ? `${t.sign}|${t.n}` : isoOf(at);
     if (declined.has(key) || myDays().some(d => (d.tithi ? `${d.tithi.sign}|${d.tithi.n}` : d.date.slice(5)) === key)) return false;
-    asking = { key, at, tithi: t && { n: t.n, sign: t.sign, name: t.name }, dates: t ? t.dates.map(toField) : [], added: repeating() && S.times ? repeatDays() : [at] };
+    asking = { key, at, ids: done.ids, tithi: t && { n: t.n, sign: t.sign, name: t.name }, dates: t ? t.dates.map(toField) : [], added: repeating() && S.times ? repeatDays() : [at] };
     $('sdWhen').innerHTML = `<b>${longDate(new Date(at))}</b><span>${t ? `${safe(t.name)}. It comes round every year on this tithi.` : `It comes round every year on ${new Date(at).getDate()} ${MONTHS[new Date(at).getMonth()]}.`}</span>`;
     $('sdName').value = ''; nameError('');
     $('sdGuest').hidden = !!account.user;
@@ -731,13 +797,13 @@ const planner = (() => {
     return true;
   };
   const nameError = (msg) => { $('sdName-error').textContent = msg; $('sdName-error').hidden = !msg; $('sdName').setAttribute('aria-invalid', !!msg); $('sdName').closest('.field').classList.toggle('invalid', !!msg); };
-  const afterAdd = () => { glow(); if (phone.matches) el.querySelector('.wp-nav').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: $('wpGrid').hidden ? 'nearest' : 'start' }); };
+  const afterAdd = () => { render(); glow(); if (!done) return; if (phone.matches) goTo(el, $('wpDoneTitle')); else $('wpDoneTitle').focus({ preventScroll: true }); };
   if (box) {
     $('sdForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('sdName').value.trim(); if (!name) { nameError('Please enter a name.'); $('sdName').focus(); return; }
       account.saveDays([...myDays(), { id: `s${Date.now().toString(36)}`, name, date: toField(asking.at), tithi: asking.tithi, dates: asking.dates }]);
-      asking.added.forEach(t => { const n = notes.get(t); if (!n || n === asking.tithi?.name) notes.set(t, name); });   // its name is the occasion too
+      asking.ids.forEach(id => asking.added.forEach(t => prayersOf(id).notes.set(t, name)));   // its name is the occasion too
       if ($('wpWhen').dataset.kind === 'lunar') $('wpWhen').dataset.kind = '';   // listed afresh, with the new day
       saved = name; box.close();
     });
@@ -746,7 +812,7 @@ const planner = (() => {
     box.addEventListener('close', () => {
       document.documentElement.classList.remove('doc-open');
       if (saved) say(`Saved as ${saved} in My special days.`); else declined.add(asking.key);   // not asked again for the same day
-      keep('#wpAdd'); afterAdd();
+      afterAdd();
     });
   }
 
@@ -761,11 +827,11 @@ const planner = (() => {
       const t = S.day, count = (d) => NAMES.reduce((n, k) => n + (grid[k].get(d)?.size || 0), 0);
       $('wpGrid').innerHTML = `<div class="wp-days" role="group" aria-label="Day">${days.map(d => { const n = count(d); return `<button type="button" class="wp-day${d === +today ? ' today' : ''}${on.has(d) ? ' on' : ''}" data-day="${d}" aria-pressed="${d === t}" aria-label="${longDate(new Date(d))}${n ? `, ${plural(n, 'booking')}` : ''}">${headCell(d)}<small>${n || ''}</small></button>`; }).join('')}</div>
         <p class="wp-daytitle">${t === +today ? "Today, " : ""}${longDate(new Date(t))}${SPECIAL.has(t) ? ` · ${SPECIAL.get(t)}` : ''}</p>
-        <div class="wp-list">${NAMES.map(k => { const next = held(t, k) ? 0 : nextHeld(k, t); return `<div class="wp-line${idle(k) ? ' idle' : ''}" data-row="${k}"><div class="wp-who">${thumb(k)}<div><b>${icon(k, 17)}${nameOf(k)}</b><small>${rupees(OFFERINGS[k].fee)}</small></div></div>${held(t, k) ? `<div class="wp-slots">${OFFERINGS[k].slots.map(s => slotBtn(k, t, s, true)).join('')}</div>` : `<p>Not held this day.${next && !idle(k) ? ` <button type="button" class="mb-link" data-goto="${next}">Next: ${shortDate(new Date(next))}</button>` : ''}</p>`}</div>`; }).join('')}</div>`;
+        <div class="wp-list">${NAMES.map(k => { const next = held(t, k) ? 0 : nextHeld(k, t); return `<div class="wp-line${idle(k) ? ' idle' : ''}" data-row="${k}"><div class="wp-who">${thumb(k)}<div><b>${icon(k, 17)}${nameOf(k)}</b><small>${rupees(OFFERINGS[k].fee)}</small></div></div>${held(t, k) ? `<div class="wp-slots">${OFFERINGS[k].slots.map(s => slotBtn(k, t, s, true)).join('')}</div>` : `<p>${whyNot(t, k)}${next && !idle(k) ? ` <button type="button" class="mb-link" data-goto="${next}">Next: ${shortDate(new Date(next))}</button>` : ''}</p>`}</div>`; }).join('')}</div>`;
       return;
     }
     $('wpGrid').innerHTML = `<table class="wp-table"><thead><tr><th scope="col"><span>Offering</span></th>${days.map(t => `<th scope="col" class="${t === +today ? 'today' : ''}${on.has(t) ? ' on' : ''}">${headCell(t)}${SPECIAL.has(t) ? `<small>${SPECIAL.get(t)}</small>` : ''}</th>`).join('')}</tr></thead>
-      <tbody>${NAMES.map(k => { const open = days.filter(t => held(t, k)); return `<tr data-row="${k}"${idle(k) ? ' class="idle"' : ''}><th scope="row"><div class="wp-who">${thumb(k)}<div><b>${icon(k, 17)}${nameOf(k)}</b><small>${rupees(OFFERINGS[k].fee)} · ${OFFERINGS[k].slots.map(s => s[2]).join(', ')}</small>${open.length || idle(k) ? '' : `<button type="button" class="mb-link" data-goto="${nextHeld(k, days[days.length - 1]) || ''}">Next: ${shortDate(new Date(nextHeld(k, days[days.length - 1])))}</button>`}</div></div></th>${days.map(t => `<td${on.has(t) ? ' class="on"' : ''}>${held(t, k) ? `<div class="wp-slots">${OFFERINGS[k].slots.map(s => slotBtn(k, t, s)).join('')}</div>` : '<span class="wp-none" aria-hidden="true">—</span><span class="visually-hidden">Not held</span>'}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
+      <tbody>${NAMES.map(k => { const open = days.filter(t => held(t, k)); return `<tr data-row="${k}"${idle(k) ? ' class="idle"' : ''}><th scope="row"><div class="wp-who">${thumb(k)}<div><b>${icon(k, 17)}${nameOf(k)}</b><small>${rupees(OFFERINGS[k].fee)} · ${OFFERINGS[k].slots.map(s => s[2]).join(', ')}</small>${open.length || idle(k) ? '' : `<button type="button" class="mb-link" data-goto="${nextHeld(k, days[days.length - 1]) || ''}">Next: ${shortDate(new Date(nextHeld(k, days[days.length - 1])))}</button>`}</div></div></th>${days.map(t => `<td${on.has(t) ? ' class="on"' : ''}>${held(t, k) ? `<div class="wp-slots"${idle(k) ? ` data-why="Choose ${nameOf(k)} above to book it here."` : ''}>${OFFERINGS[k].slots.map(s => slotBtn(k, t, s)).join('')}</div>` : `<span class="wp-none" data-why="${whyNot(t, k)}"><span aria-hidden="true">${isFull(t, k) ? 'Full' : '—'}</span><span class="visually-hidden">${whyNot(t, k)}</span></span>`}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
   };
   const renderAll = () => {
     if (stage && !chosen().length) stage = 0;   // everything was removed: back to the planner
@@ -773,7 +839,7 @@ const planner = (() => {
     document.querySelector('.mo-consent').hidden = !stage;
     document.querySelector('.mo-pay > span').textContent = stage ? 'Proceed to pay' : PROCEED;
     if (stage) renderPrayers();
-    renderFill(); renderGrid();
+    renderFill(); renderGrid(); renderDone();
   };
   const setKind = (kind) => { if (kind === S.kind) return; S.kind = kind; S.when = DATES.includes(kind) ? kind : ''; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; S.picked.clear(); moveTo(+today); };
   const keep = (sel) => { render(); el.querySelector(sel)?.focus({ preventScroll: true }); };
@@ -785,11 +851,12 @@ const planner = (() => {
     if (d.day) { S.day = +d.day; keep(`[data-day="${d.day}"]`); }
     if (d.goto) { fold(false); moveTo(+d.goto); keep('#wpNext'); }
     if (b.id === 'wpClear') {   // these choices only: what has been added stays in the cart
-      S.offers.clear(); S.picked.clear(); S.chosen = false; S.kind = S.when = 'range'; S.time = S.who = ''; S.from = S.to = S.times = 0; S.repeat = S.many = false; S.every = ''; moveTo(+today);
+      reset(); moveTo(+today);
       if (sn) { render(); $('snOffers').focus(); } else keep('.wp-offer'); say('Choices cleared.');
     }
     if (b.id === 'snToggle') { setSentence(!sn); keep('#snToggle'); }
-    if (b.id === 'wpAdd') { const n = adds.size; add(); keep('#wpAdd'); if (adds.size === n || !askSave()) afterAdd(); }
+    if (b.id === 'wpAdd') { add(); if (!done) return; const asks = askSave(); reset(); if (asks) render(); else afterAdd(); }
+    if (b.id === 'wpNew') { done = null; render(); (sn ? $('snOffers') : el.querySelector('.wp-offer')).focus({ preventScroll: true }); }
     if (b.id === 'wpPrev' || b.id === 'wpNext') { moveTo(Math.max(+today, +dayAfter(new Date(S.start), b.id === 'wpNext' ? 7 : -7))); keep(`#${b.id}`); }
   });
   el.addEventListener('change', (e) => {
@@ -830,6 +897,7 @@ const planner = (() => {
   phone.addEventListener('change', () => { placeAdd(); render(); });
   // from the Tithi calculator: its date goes into the form, ready for an offering and a time
   const useTithi = (t) => {
+    done = null;
     if (stage) setStage(0);
     Object.assign(S, { kind: 'range', when: 'range', from: t.dates[0], to: 0, who: '', repeat: false, every: '', times: 0, tithi: t, many: false }); S.picked.clear();
     follow(); render(); say(`${t.name}, ${longDate(new Date(t.dates[0]))}, is in the form.`);
@@ -845,6 +913,7 @@ const planner = (() => {
   setSentence(new URLSearchParams(location.search).get('view') !== 'form');
   // from a spoken request (speak.js): only what was said changes, and anything left out stays a question in the sentence
   const fill = (f) => {
+    done = null;
     if (stage) setStage(0);
     // an offering with a date is a whole new request; a date that can't be used never leaves the old one standing
     if (f.offers.length && (f.kind || f.bad.length)) Object.assign(S, { time: '', repeat: false, every: '', times: 0 });
@@ -867,7 +936,7 @@ const planner = (() => {
   };
   return { fill, known: () => ({ days: myDays(), family }), useTithi, useDay, render: renderAll, stage: () => stage,
     next: () => { if (show('offering')) setStage(1); else { fold(false); target.offering().focus(); } }, offer: (k) => S.offers.add(k),
-    showRow: (k, days) => { if (stage) setStage(0); fold(false); if (idle(k)) S.offers.add(k); if (days.length && !week().some(t => days.includes(t))) moveTo(days[0]); else if (days.length) S.day = days.find(t => t >= S.start) || days[0]; render(); const row = el.querySelector(`[data-row="${k}"]`); goTo(phone.matches ? row : el, row.querySelector('button:enabled') || $('wpNext')); } };
+    showRow: (k, days) => { done = null; if (stage) setStage(0); fold(false); if (idle(k)) S.offers.add(k); if (days.length && !week().some(t => days.includes(t))) moveTo(days[0]); else if (days.length) S.day = days.find(t => t >= S.start) || days[0]; render(); const row = el.querySelector(`[data-row="${k}"]`); goTo(phone.matches ? row : el, row.querySelector('button:enabled') || $('wpNext')); } };
 })();
 
 // Arriving from an offering's "Make Offerings" button preselects it (make-offering.html?offering=aarti)

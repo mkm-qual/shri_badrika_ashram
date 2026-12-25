@@ -92,10 +92,12 @@
         <button type="button" class="mo-cal-nav" data-move="1" aria-label="Next month">${icon('chevron-right', 14)}</button></div>
       <div class="pk-dow" aria-hidden="true">${DAYS.map(d => `<span>${d.slice(0, 3)}</span>`).join('')}</div>
       <div class="pk-days"></div>
+      <p class="pk-why" hidden></p>
       <div class="pk-foot"><button type="button" class="mb-link" data-today>Today</button><button type="button" class="mb-link" data-clear>Clear</button></div>`;
     const [prev, next] = pop.querySelectorAll('[data-move]'), days = pop.querySelector('.pk-days');
     const min = () => parse(el.min), max = () => parse(el.max);
-    const ok = (d) => !(min() && d < min()) && !(max() && d > max());
+    const inside = (d) => !(min() && d < min()) && !(max() && d > max());
+    const ok = (d) => inside(d) && (!el.allow || el.allow(+d));   // the page can close single days with .allow, say what is open in data-rule, and give each closed day's .reason
     const clamp = (d) => min() && d < min() ? min() : max() && d > max() ? max() : d;
     const now = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
     const draw = () => {
@@ -108,27 +110,39 @@
       for (let n = from; n <= last.getDate(); n++) {
         const d = new Date(y, m, n), cls = `mb-day${+d === today ? ' today' : ''}`, name = `${DAYS[d.getDay()]}, ${n} ${MONTHS[m]} ${y}${+d === today ? ', today' : ''}`;
         html += ok(d) ? `<button type="button" class="${cls}${+d === chosen ? ' sel' : ''}" data-date="${iso(d)}" aria-label="${name}" aria-pressed="${+d === chosen}" tabindex="${+d === +cursor ? 0 : -1}"><b>${n}</b></button>`
-          : `<span class="${cls} off"><b aria-hidden="true">${n}</b><span class="visually-hidden">${name}, unavailable</span></span>`;
+          : ((why) => `<span class="${cls} off"${why ? ` data-why="${text(why)}"` : ''}><b aria-hidden="true">${n}</b><span class="visually-hidden">${name}. ${text(why || 'Unavailable')}</span></span>`)(el.reason?.(+d));
       }
       days.innerHTML = html;
-      pop.querySelector('[data-today]').hidden = !ok(now());
+      // Today stays in its place even when today is closed, and says why it can't be chosen
+      const t = pop.querySelector('[data-today]'), shut = ok(now()) ? '' : el.reason?.(+now()) || '';
+      t.hidden = !ok(now()) && !shut;
+      if (shut) { t.dataset.why = shut.replace(/on this day/g, 'today'); t.setAttribute('aria-disabled', 'true'); t.setAttribute('aria-describedby', 'whyTip'); } else { delete t.dataset.why; t.removeAttribute('aria-disabled'); t.removeAttribute('aria-describedby'); }
       pop.querySelector('[data-clear]').hidden = !el.value;
+      const why = pop.querySelector('.pk-why'); why.textContent = el.dataset.rule || ''; why.hidden = !el.dataset.rule;
     };
-    const go = (d, focus = true) => {
-      cursor = clamp(d); view = new Date(cursor.getFullYear(), cursor.getMonth(), 1); draw(); if (open === p) place(p);
+    // a closed day is stepped over: on in the direction of travel, or to the nearest open day of the same month
+    const open1 = (d, step) => {
+      d = clamp(d); if (ok(d)) return d;
+      if (step) { let x = d; while (inside(x = plus(x, step))) if (ok(x)) return x; return cursor && ok(cursor) ? cursor : d; }
+      for (let i = 1; i < 31; i++) for (const x of [plus(d, i), plus(d, -i)]) if (x.getMonth() === d.getMonth() && ok(x)) return x;
+      return d;
+    };
+    const go = (d, focus = true, step = 0) => {
+      cursor = open1(d, step); view = new Date(cursor.getFullYear(), cursor.getMonth(), 1); draw(); if (open === p) place(p);
       if (focus) days.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
     };
     const month = (n) => new Date(cursor.getFullYear(), cursor.getMonth() + n, Math.min(cursor.getDate(), new Date(cursor.getFullYear(), cursor.getMonth() + n + 1, 0).getDate()));
     btn.addEventListener('click', () => {
       if (open === p) { hide(true); return; }
-      go(parse(el.value) || parse(el.dataset.view) || now(), false); show(p);
+      cursor = null; if (el.value) { cursor = parse(el.value); view = new Date(cursor.getFullYear(), cursor.getMonth(), 1); draw(); } else go(parse(el.dataset.view) || now(), false, 1);
+      show(p);
       days.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
     });
     btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && open !== p) { e.preventDefault(); btn.click(); } });
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.date) choose(b.dataset.date);
-      else if ('today' in b.dataset) choose(iso(now()));
+      else if ('today' in b.dataset) { if (ok(now())) choose(iso(now())); }
       else if ('clear' in b.dataset) choose('');
       else { go(month(+b.dataset.move), false); if (b.disabled) days.querySelector('[tabindex="0"]')?.focus({ preventScroll: true }); }
     });
@@ -138,7 +152,7 @@
       if (!e.target.dataset.date) return;
       const to = { ArrowLeft: () => plus(cursor, -1), ArrowRight: () => plus(cursor, 1), ArrowUp: () => plus(cursor, -7), ArrowDown: () => plus(cursor, 7),
         Home: () => plus(cursor, -cursor.getDay()), End: () => plus(cursor, 6 - cursor.getDay()), PageUp: () => month(-1), PageDown: () => month(1) }[e.key];
-      if (to) { e.preventDefault(); go(to()); }
+      if (to) { e.preventDefault(); go(to(), true, { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key] || 0); }
     };
     pop.addEventListener('keydown', onKey); btn.addEventListener('keydown', onKey);
   };
@@ -152,7 +166,7 @@
     pop.classList.toggle('pk-cols', 'columns' in el.dataset);   // its groups side by side
     const all = () => [...el.options];
     const first = () => Math.max(0, all().findIndex(o => o.value));   // an empty first option is only the prompt: it isn't listed
-    const item = (o) => { const i = all().indexOf(o); return i < first() ? '' : `<div class="pk-opt" role="option" id="${id}-o${i}" data-i="${i}" aria-selected="${o.selected}">${o.dataset.icons ? `<span class="pk-label">${icons(o)}${text(o.textContent)}</span>` : text(o.textContent)}${o.dataset.note ? `<small>${text(o.dataset.note)}</small>` : ''}</div>`; };
+    const item = (o) => { const i = all().indexOf(o); return i < first() ? '' : `<div class="pk-opt" role="option" id="${id}-o${i}" data-i="${i}" aria-selected="${o.selected}"${o.disabled ? ` aria-disabled="true"${o.dataset.why ? ` data-why="${text(o.dataset.why)}"` : ''}` : ''}>${o.dataset.icons ? `<span class="pk-label">${icons(o)}${text(o.textContent)}</span>` : text(o.textContent)}${o.dataset.note ? `<small>${text(o.dataset.note)}</small>` : ''}</div>`; };
     const move = (i) => {
       at = Math.max(first(), Math.min(i, el.options.length - 1));
       pop.querySelector('.at')?.classList.remove('at');
@@ -164,7 +178,7 @@
         ? `<div role="group" aria-labelledby="${id}-g${n}"><div class="pk-group" id="${id}-g${n}">${c.label}</div>${[...c.children].map(item).join('')}</div>` : item(c)).join('');
       show(p); move(el.selectedIndex);
     };
-    const take = (i) => choose(el.options[i].value);
+    const take = (i) => { if (!el.options[i].disabled) choose(el.options[i].value); };
     btn.addEventListener('click', () => { open === p ? hide(true) : start(); });
     pop.addEventListener('click', (e) => { const o = e.target.closest('.pk-opt'); if (o) take(+o.dataset.i); });
     pop.addEventListener('pointermove', (e) => { const o = e.target.closest('.pk-opt'); if (o && +o.dataset.i !== at) move(+o.dataset.i); });
